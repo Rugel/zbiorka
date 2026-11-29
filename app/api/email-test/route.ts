@@ -1,15 +1,11 @@
 import { NextResponse } from 'next/server';
 import { sendEmail } from '../../lib/email';
-import { isAdminAuthorized } from '../../lib/auth';
 import { getClientIp, rateLimit } from '../../lib/ratelimit';
 
 export async function POST(request: Request) {
-  // Endpoint diagnostyczny: tylko dla administratora (nagłówek x-admin-token == ADMIN_TOKEN)
+  // Endpoint dostępny dla wszystkich użytkowników, chroniony limitem wysyłek na adres IP.
   if (!(await rateLimit(`email-test:${getClientIp(request)}`, 10, 60 * 60))) {
     return NextResponse.json({ error: 'Zbyt wiele prób. Spróbuj później.' }, { status: 429 });
-  }
-  if (!isAdminAuthorized(request, process.env.ADMIN_TOKEN)) {
-    return NextResponse.json({ error: 'Brak autoryzacji' }, { status: 401 });
   }
 
   try {
