@@ -3,18 +3,30 @@ import redis from '../../lib/redis';
 import { sendEmail } from '../../lib/email';
 import { normalizeLocation } from '../../../utils/normalizeLocation';
 import { categoryLabels, wasteCategories } from '../../../utils/wasteCategories';
+import { escapeHtml } from '../../../utils/escapeHtml';
+import { isValidIsoDate, todayInWarsaw } from '../../../utils/dates';
+import { isBearerAuthorized } from '../../lib/auth';
+
+const unauthorized = () => NextResponse.json({ error: 'Brak autoryzacji' }, { status: 401 });
+
+function unsubscribeFooter() {
+  const base = process.env.NEXT_PUBLIC_BASE_URL || 'https://zbiorka.vercel.app';
+  return `<p style="font-size:12px;color:#555;">Nie chcesz już otrzymywać powiadomień? <a href="${base}/unsubscribe">Wypisz się</a>.</p>`;
+}
 
 export async function POST(request: Request) {
+  if (!isBearerAuthorized(request, process.env.CRON_SECRET)) return unauthorized();
   return handleNotify(request); // Przekazujemy obsługę do wspólnej funkcji
 }
 
-export async function GET() {
+export async function GET(request: Request) {
+  if (!isBearerAuthorized(request, process.env.CRON_SECRET)) return unauthorized();
   return handleNotify(null); // Dla cron, bez ciała żądania
 }
 
 async function handleNotify(request: Request | null) {
   try {
-    const today = new Date().toISOString().split('T')[0];
+    const today = todayInWarsaw(); // Dzień wg czasu polskiego, nie UTC
     console.log('Cron: Sprawdzanie harmonogramu na dzień:', today);
 
     let location: string | undefined, postalCode: string | undefined, category: string | undefined, date: string | undefined;
@@ -36,6 +48,9 @@ async function handleNotify(request: Request | null) {
       }
     }
 
+    if (date !== undefined && !isValidIsoDate(String(date))) {
+      return NextResponse.json({ error: 'Data musi być w formacie YYYY-MM-DD' }, { status: 400 });
+    }
     const checkDate = date || today;
 
     // Jeśli dane są podane w POST, obsłuż konkretną lokalizację
@@ -83,12 +98,13 @@ async function handleNotify(request: Request | null) {
       const subject = `${categoryLabels[category]} w ${normalizedLocation}`;
       const text = `Dzisiaj ${checkDate} odbywa się zbiórka śmieci z kategorii "${categoryLabels[category]}" w ${postalCode} ${normalizedLocation}. Pamiętaj o wystawieniu pojemników!`;
       const html = `
-        <h3 style="text-align:center; margin-bottom:20px;">Zbiórka śmieci w ${postalCode} ${normalizedLocation}</h3>
-        <p>Dzisiaj ${checkDate} odbywa się zbiórka śmieci z kategorii:</p>
+        <h3 style="text-align:center; margin-bottom:20px;">Zbiórka śmieci w ${escapeHtml(postalCode)} ${escapeHtml(normalizedLocation)}</h3>
+        <p>Dzisiaj ${escapeHtml(checkDate)} odbywa się zbiórka śmieci z kategorii:</p>
         <ul>
-          <li>${categoryLabels[category]}</li>
+          <li>${escapeHtml(categoryLabels[category])}</li>
         </ul>
         <p>Pamiętaj o wystawieniu pojemników!</p>
+        ${unsubscribeFooter()}
       `;
 
       await Promise.all(
@@ -141,13 +157,14 @@ async function handleNotify(request: Request | null) {
         const text = ``;
         const html = `
         <h4>Przypomnienie!</h4>
-            <h3>Zbiórka śmieci w ${pCode} ${loc}</h3>
-            <p>Dzisiaj ${checkDate} odbywa się zbiórka śmieci:</p>
+            <h3>Zbiórka śmieci w ${escapeHtml(pCode)} ${escapeHtml(loc)}</h3>
+            <p>Dzisiaj ${escapeHtml(checkDate)} odbywa się zbiórka śmieci:</p>
             <ul>
-              ${categoriesForToday.map(cat => `<li>${cat}</li><br/>`).join('')}
+              ${categoriesForToday.map(cat => `<li>${escapeHtml(cat)}</li><br/>`).join('')}
             </ul>
             <p>Pamiętaj o wystawieniu pojemników!</p><br/>
             <small>Jeśli nie subskrybowałeś powiadomień, zignoruj tę wiadomość.</small>
+            ${unsubscribeFooter()}
           `;
 
         await Promise.all(
@@ -167,7 +184,7 @@ async function handleNotify(request: Request | null) {
   } catch (error) {
     console.error('Błąd w /api/notify:', error);
     return NextResponse.json(
-      { error: 'Wystąpił błąd serwera', details: error instanceof Error ? error.message : 'Nieznany błąd' },
+      { error: 'Wystąpił błąd serwera' },
       { status: 500 }
     );
   }

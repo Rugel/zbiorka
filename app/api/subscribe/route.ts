@@ -3,17 +3,32 @@ import redis from '../../lib/redis';
 import { sendEmail } from '../../lib/email';
 import { normalizeLocation } from '../../../utils/normalizeLocation';
 import { wasteCategories } from '../../../utils/wasteCategories';
+import { escapeHtml } from '../../../utils/escapeHtml';
+import { getClientIp, rateLimit } from '../../lib/ratelimit';
 import crypto from 'crypto';
 
 export async function POST(request: Request) {
   try {
     const { email, location, postalCode } = await request.json();
 
+    // Limity chronią przed zasypywaniem cudzych skrzynek mailami potwierdzającymi
+    if (!(await rateLimit(`subscribe-ip:${getClientIp(request)}`, 10, 60 * 60))) {
+      return NextResponse.json({ error: 'Zbyt wiele prób. Spróbuj później.' }, { status: 429 });
+    }
+    if (typeof email === 'string' && !(await rateLimit(`subscribe-email:${email.toLowerCase()}`, 3, 60 * 60))) {
+      return NextResponse.json({ error: 'Zbyt wiele prób dla tego adresu. Spróbuj później.' }, { status: 429 });
+    }
+
     if (!email || !location || !postalCode) {
       return NextResponse.json(
         { error: 'Email, miejscowość i kod pocztowy są wymagane' },
         { status: 400 }
       );
+    }
+
+    if (typeof email !== 'string' || typeof location !== 'string' || typeof postalCode !== 'string'
+      || email.length > 254 || location.length > 100) {
+      return NextResponse.json({ error: 'Nieprawidłowe dane' }, { status: 400 });
     }
 
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -84,9 +99,9 @@ export async function POST(request: Request) {
     const html = `
       <h3 style="text-align:center; margin-bottom:20px;">Potwierdź subskrypcję powiadomień o zbiórce śmieci</h3>
       <p>Szanowni Państwo,</p>
-      <p>Otrzymaliśmy prośbę o subskrypcję powiadomień o zbiórce śmieci dla lokalizacji <span style="color: green;">${postalCode} ${normalizedLocation}</span>.</p>
+      <p>Otrzymaliśmy prośbę o subskrypcję powiadomień o zbiórce śmieci dla lokalizacji <span style="color: green;">${escapeHtml(postalCode)} ${escapeHtml(normalizedLocation)}</span>.</p>
       <p>Aby potwierdzić subskrypcję, kliknij w poniższy link:</p>
-      <p><a href="${confirmLink}">Potwierdź subskrypcję</a></p>
+      <p><a href="${escapeHtml(confirmLink)}">Potwierdź subskrypcję</a></p>
       <p>Link jest ważny przez 24 godziny. Jeśli nie chcesz subskrybować powiadomień, zignoruj tę wiadomość.</p>
       <p>Pozdrawiam,<br>Autor TrashAlert</p>
     `;
@@ -97,7 +112,7 @@ export async function POST(request: Request) {
   } catch (error) {
     console.error('Błąd w /api/subscribe:', error);
     return NextResponse.json(
-      { error: 'Wystąpił błąd serwera', details: error instanceof Error ? error.message : 'Nieznany błąd' },
+      { error: 'Wystąpił błąd serwera' },
       { status: 500 }
     );
   }

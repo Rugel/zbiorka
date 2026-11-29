@@ -1,8 +1,20 @@
 import { NextResponse } from 'next/server';
 import redis from '../../lib/redis';
 import { normalizeLocation } from '../../../utils/normalizeLocation'; // Import funkcji normalizeLocation
+import { wasteCategories } from '../../../utils/wasteCategories';
+import { isValidIsoDate } from '../../../utils/dates';
+import { isAdminAuthorized } from '../../lib/auth';
+import { getClientIp, rateLimit } from '../../lib/ratelimit';
 
 export async function POST(request: Request) {
+  // Zapis harmonogramu tylko dla administratora (nagłówek x-admin-token == ADMIN_TOKEN)
+  if (!(await rateLimit(`schedule:${getClientIp(request)}`, 20, 60 * 60))) {
+    return NextResponse.json({ error: 'Zbyt wiele prób. Spróbuj później.' }, { status: 429 });
+  }
+  if (!isAdminAuthorized(request, process.env.ADMIN_TOKEN)) {
+    return NextResponse.json({ error: 'Brak autoryzacji' }, { status: 401 });
+  }
+
   try {
     const { locations, postalCode, dates, category } = await request.json() as {
       locations: string[];
@@ -27,12 +39,25 @@ export async function POST(request: Request) {
       );
     }
 
-    // Walidacja formatu dat (YYYY-MM-DD)
-    const dateRegex = /^\d{4}-\d{2}-\d{2}$/;
-    const cleanDates: string[] = dates.map(d => String(d).trim());
-    if (!cleanDates.every(date => dateRegex.test(date))) {
+    if (!wasteCategories.includes(category)) {
       return NextResponse.json(
-        { error: 'Daty muszą być w formacie YYYY-MM-DD (np. 2025-03-18)' },
+        { error: `Nieprawidłowa kategoria. Dostępne: ${wasteCategories.join(', ')}` },
+        { status: 400 }
+      );
+    }
+
+    if (locations.length > 50 || dates.length === 0 || dates.length > 400) {
+      return NextResponse.json(
+        { error: 'Zbyt wiele miejscowości (max 50) lub nieprawidłowa liczba dat (1-400)' },
+        { status: 400 }
+      );
+    }
+
+    // Walidacja formatu i istnienia dat (YYYY-MM-DD)
+    const cleanDates: string[] = dates.map(d => String(d).trim());
+    if (!cleanDates.every(isValidIsoDate)) {
+      return NextResponse.json(
+        { error: 'Daty muszą być poprawne i w formacie YYYY-MM-DD (np. 2025-03-18)' },
         { status: 400 }
       );
     }
@@ -41,6 +66,9 @@ export async function POST(request: Request) {
 
     // Zapis harmonogramu dla każdej miejscowości
     for (const location of locations) {
+      if (typeof location !== 'string' || !location.trim() || location.length > 100) {
+        return NextResponse.json({ error: 'Nieprawidłowa nazwa miejscowości' }, { status: 400 });
+      }
       // Normalizacja miejscowości za pomocą normalizeLocation
       const normalizedLocation = normalizeLocation(location);
 
@@ -56,7 +84,7 @@ export async function POST(request: Request) {
   } catch (error) {
     console.error('Błąd w /api/schedule:', error);
     return NextResponse.json(
-      { error: 'Wystąpił błąd serwera', details: error instanceof Error ? error.message : 'Nieznany błąd' },
+      { error: 'Wystąpił błąd serwera' },
       { status: 500 }
     );
   }

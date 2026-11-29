@@ -1,0 +1,645 @@
+diff --git a/-H b/-H
+deleted file mode 100644
+index e69de29..0000000
+diff --git a/-d b/-d
+deleted file mode 100644
+index a7eb049..0000000
+--- a/-d
++++ /dev/null
+@@ -1 +0,0 @@
+-{"error":"Wystąpił błąd serwera","details":"Unexpected end of JSON input"}
+\ No newline at end of file
+diff --git a/app/api/email-test/route.ts b/app/api/email-test/route.ts
+index 4ec233b..688cd08 100644
+--- a/app/api/email-test/route.ts
++++ b/app/api/email-test/route.ts
+@@ -1,12 +1,22 @@
+ import { NextResponse } from 'next/server';
+ import { sendEmail } from '../../lib/email';
++import { isAdminAuthorized } from '../../lib/auth';
++import { getClientIp, rateLimit } from '../../lib/ratelimit';
+ 
+ export async function POST(request: Request) {
++  // Endpoint diagnostyczny: tylko dla administratora (nagłówek x-admin-token == ADMIN_TOKEN)
++  if (!(await rateLimit(`email-test:${getClientIp(request)}`, 10, 60 * 60))) {
++    return NextResponse.json({ error: 'Zbyt wiele prób. Spróbuj później.' }, { status: 429 });
++  }
++  if (!isAdminAuthorized(request, process.env.ADMIN_TOKEN)) {
++    return NextResponse.json({ error: 'Brak autoryzacji' }, { status: 401 });
++  }
++
+   try {
+     const { to } = await request.json();
+ 
+-    if (!to) {
+-      return NextResponse.json({ error: 'Adres e-mail jest wymagany' }, { status: 400 });
++    if (!to || typeof to !== 'string' || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(to)) {
++      return NextResponse.json({ error: 'Poprawny adres e-mail jest wymagany' }, { status: 400 });
+     }
+ 
+     const subject = 'Test powiadomienia o zbiórce odpadów';
+@@ -19,10 +29,7 @@ export async function POST(request: Request) {
+   } catch (error) {
+     console.error('Błąd w email-test:', error);
+     return NextResponse.json(
+-      {
+-        error: 'Błąd wysyłania e-maila',
+-        details: error instanceof Error ? error.message : 'Nieznany błąd',
+-      },
++      { error: 'Błąd wysyłania e-maila' },
+       { status: 500 }
+     );
+   }
+diff --git a/app/api/notify665762/route.ts b/app/api/notify665762/route.ts
+index c7bd3e2..292cae5 100644
+--- a/app/api/notify665762/route.ts
++++ b/app/api/notify665762/route.ts
+@@ -3,18 +3,30 @@ import redis from '../../lib/redis';
+ import { sendEmail } from '../../lib/email';
+ import { normalizeLocation } from '../../../utils/normalizeLocation';
+ import { categoryLabels, wasteCategories } from '../../../utils/wasteCategories';
++import { escapeHtml } from '../../../utils/escapeHtml';
++import { isValidIsoDate, todayInWarsaw } from '../../../utils/dates';
++import { isBearerAuthorized } from '../../lib/auth';
++
++const unauthorized = () => NextResponse.json({ error: 'Brak autoryzacji' }, { status: 401 });
++
++function unsubscribeFooter() {
++  const base = process.env.NEXT_PUBLIC_BASE_URL || 'https://zbiorka.vercel.app';
++  return `<p style="font-size:12px;color:#555;">Nie chcesz już otrzymywać powiadomień? <a href="${base}/unsubscribe">Wypisz się</a>.</p>`;
++}
+ 
+ export async function POST(request: Request) {
++  if (!isBearerAuthorized(request, process.env.CRON_SECRET)) return unauthorized();
+   return handleNotify(request); // Przekazujemy obsługę do wspólnej funkcji
+ }
+ 
+-export async function GET() {
++export async function GET(request: Request) {
++  if (!isBearerAuthorized(request, process.env.CRON_SECRET)) return unauthorized();
+   return handleNotify(null); // Dla cron, bez ciała żądania
+ }
+ 
+ async function handleNotify(request: Request | null) {
+   try {
+-    const today = new Date().toISOString().split('T')[0];
++    const today = todayInWarsaw(); // Dzień wg czasu polskiego, nie UTC
+     console.log('Cron: Sprawdzanie harmonogramu na dzień:', today);
+ 
+     let location: string | undefined, postalCode: string | undefined, category: string | undefined, date: string | undefined;
+@@ -36,6 +48,9 @@ async function handleNotify(request: Request | null) {
+       }
+     }
+ 
++    if (date !== undefined && !isValidIsoDate(String(date))) {
++      return NextResponse.json({ error: 'Data musi być w formacie YYYY-MM-DD' }, { status: 400 });
++    }
+     const checkDate = date || today;
+ 
+     // Jeśli dane są podane w POST, obsłuż konkretną lokalizację
+@@ -83,12 +98,13 @@ async function handleNotify(request: Request | null) {
+       const subject = `${categoryLabels[category]} w ${normalizedLocation}`;
+       const text = `Dzisiaj ${checkDate} odbywa się zbiórka śmieci z kategorii "${categoryLabels[category]}" w ${postalCode} ${normalizedLocation}. Pamiętaj o wystawieniu pojemników!`;
+       const html = `
+-        <h3 style="text-align:center; margin-bottom:20px;">Zbiórka śmieci w ${postalCode} ${normalizedLocation}</h3>
+-        <p>Dzisiaj ${checkDate} odbywa się zbiórka śmieci z kategorii:</p>
++        <h3 style="text-align:center; margin-bottom:20px;">Zbiórka śmieci w ${escapeHtml(postalCode)} ${escapeHtml(normalizedLocation)}</h3>
++        <p>Dzisiaj ${escapeHtml(checkDate)} odbywa się zbiórka śmieci z kategorii:</p>
+         <ul>
+-          <li>${categoryLabels[category]}</li>
++          <li>${escapeHtml(categoryLabels[category])}</li>
+         </ul>
+         <p>Pamiętaj o wystawieniu pojemników!</p>
++        ${unsubscribeFooter()}
+       `;
+ 
+       await Promise.all(
+@@ -141,13 +157,14 @@ async function handleNotify(request: Request | null) {
+         const text = ``;
+         const html = `
+         <h4>Przypomnienie!</h4>
+-            <h3>Zbiórka śmieci w ${pCode} ${loc}</h3>
+-            <p>Dzisiaj ${checkDate} odbywa się zbiórka śmieci:</p>
++            <h3>Zbiórka śmieci w ${escapeHtml(pCode)} ${escapeHtml(loc)}</h3>
++            <p>Dzisiaj ${escapeHtml(checkDate)} odbywa się zbiórka śmieci:</p>
+             <ul>
+-              ${categoriesForToday.map(cat => `<li>${cat}</li><br/>`).join('')}
++              ${categoriesForToday.map(cat => `<li>${escapeHtml(cat)}</li><br/>`).join('')}
+             </ul>
+             <p>Pamiętaj o wystawieniu pojemników!</p><br/>
+             <small>Jeśli nie subskrybowałeś powiadomień, zignoruj tę wiadomość.</small>
++            ${unsubscribeFooter()}
+           `;
+ 
+         await Promise.all(
+@@ -167,7 +184,7 @@ async function handleNotify(request: Request | null) {
+   } catch (error) {
+     console.error('Błąd w /api/notify:', error);
+     return NextResponse.json(
+-      { error: 'Wystąpił błąd serwera', details: error instanceof Error ? error.message : 'Nieznany błąd' },
++      { error: 'Wystąpił błąd serwera' },
+       { status: 500 }
+     );
+   }
+diff --git a/app/api/schedule/route.ts b/app/api/schedule/route.ts
+index 83cff28..d2a9620 100644
+--- a/app/api/schedule/route.ts
++++ b/app/api/schedule/route.ts
+@@ -1,8 +1,20 @@
+ import { NextResponse } from 'next/server';
+ import redis from '../../lib/redis';
+ import { normalizeLocation } from '../../../utils/normalizeLocation'; // Import funkcji normalizeLocation
++import { wasteCategories } from '../../../utils/wasteCategories';
++import { isValidIsoDate } from '../../../utils/dates';
++import { isAdminAuthorized } from '../../lib/auth';
++import { getClientIp, rateLimit } from '../../lib/ratelimit';
+ 
+ export async function POST(request: Request) {
++  // Zapis harmonogramu tylko dla administratora (nagłówek x-admin-token == ADMIN_TOKEN)
++  if (!(await rateLimit(`schedule:${getClientIp(request)}`, 20, 60 * 60))) {
++    return NextResponse.json({ error: 'Zbyt wiele prób. Spróbuj później.' }, { status: 429 });
++  }
++  if (!isAdminAuthorized(request, process.env.ADMIN_TOKEN)) {
++    return NextResponse.json({ error: 'Brak autoryzacji' }, { status: 401 });
++  }
++
+   try {
+     const { locations, postalCode, dates, category } = await request.json() as {
+       locations: string[];
+@@ -27,12 +39,25 @@ export async function POST(request: Request) {
+       );
+     }
+ 
+-    // Walidacja formatu dat (YYYY-MM-DD)
+-    const dateRegex = /^\d{4}-\d{2}-\d{2}$/;
++    if (!wasteCategories.includes(category)) {
++      return NextResponse.json(
++        { error: `Nieprawidłowa kategoria. Dostępne: ${wasteCategories.join(', ')}` },
++        { status: 400 }
++      );
++    }
++
++    if (locations.length > 50 || dates.length === 0 || dates.length > 400) {
++      return NextResponse.json(
++        { error: 'Zbyt wiele miejscowości (max 50) lub nieprawidłowa liczba dat (1-400)' },
++        { status: 400 }
++      );
++    }
++
++    // Walidacja formatu i istnienia dat (YYYY-MM-DD)
+     const cleanDates: string[] = dates.map(d => String(d).trim());
+-    if (!cleanDates.every(date => dateRegex.test(date))) {
++    if (!cleanDates.every(isValidIsoDate)) {
+       return NextResponse.json(
+-        { error: 'Daty muszą być w formacie YYYY-MM-DD (np. 2025-03-18)' },
++        { error: 'Daty muszą być poprawne i w formacie YYYY-MM-DD (np. 2025-03-18)' },
+         { status: 400 }
+       );
+     }
+@@ -41,6 +66,9 @@ export async function POST(request: Request) {
+ 
+     // Zapis harmonogramu dla każdej miejscowości
+     for (const location of locations) {
++      if (typeof location !== 'string' || !location.trim() || location.length > 100) {
++        return NextResponse.json({ error: 'Nieprawidłowa nazwa miejscowości' }, { status: 400 });
++      }
+       // Normalizacja miejscowości za pomocą normalizeLocation
+       const normalizedLocation = normalizeLocation(location);
+ 
+@@ -56,7 +84,7 @@ export async function POST(request: Request) {
+   } catch (error) {
+     console.error('Błąd w /api/schedule:', error);
+     return NextResponse.json(
+-      { error: 'Wystąpił błąd serwera', details: error instanceof Error ? error.message : 'Nieznany błąd' },
++      { error: 'Wystąpił błąd serwera' },
+       { status: 500 }
+     );
+   }
+diff --git a/app/api/send-email/route.ts b/app/api/send-email/route.ts
+index 3abff37..d6895c3 100644
+--- a/app/api/send-email/route.ts
++++ b/app/api/send-email/route.ts
+@@ -1,9 +1,29 @@
+ import { NextResponse } from "next/server";
+ import nodemailer from "nodemailer";
++import { escapeHtml } from "../../../utils/escapeHtml";
++import { getClientIp, rateLimit } from "../../lib/ratelimit";
+ 
+ export async function POST(req: Request) {
+   try {
+-    const { name, email, message } = await req.json();
++    // Max 3 wiadomości na godzinę z jednego IP
++    if (!(await rateLimit(`contact:${getClientIp(req)}`, 3, 60 * 60))) {
++      return NextResponse.json({ ok: false, error: "Zbyt wiele wiadomości. Spróbuj później." }, { status: 429 });
++    }
++
++    const body = await req.json();
++    const name = String(body?.name ?? "").replace(/[\r\n]+/g, " ").trim();
++    const email = String(body?.email ?? "").trim();
++    const message = String(body?.message ?? "").trim();
++
++    if (!name || !email || !message) {
++      return NextResponse.json({ ok: false, error: "Wszystkie pola są wymagane" }, { status: 400 });
++    }
++    if (name.length > 100 || email.length > 254 || message.length > 5000) {
++      return NextResponse.json({ ok: false, error: "Zbyt długie dane" }, { status: 400 });
++    }
++    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
++      return NextResponse.json({ ok: false, error: "Nieprawidłowy adres e-mail" }, { status: 400 });
++    }
+ 
+     // transporter Gmail (wymaga hasła aplikacji, nie normalnego hasła!)
+     const transporter = nodemailer.createTransport({
+@@ -20,7 +40,7 @@ export async function POST(req: Request) {
+       replyTo: email,
+       subject: `Nowa wiadomość od ${name}`,
+       text: message,
+-      html: `<p><strong>Od:</strong> ${name} (${email})</p><p>${message}</p>`,
++      html: `<p><strong>Od:</strong> ${escapeHtml(name)} (${escapeHtml(email)})</p><p>${escapeHtml(message).replace(/\n/g, "<br/>")}</p>`,
+     });
+ 
+     return NextResponse.json({ ok: true });
+diff --git a/app/api/subscribe/route.ts b/app/api/subscribe/route.ts
+index 009cc3d..5c37cb0 100644
+--- a/app/api/subscribe/route.ts
++++ b/app/api/subscribe/route.ts
+@@ -3,12 +3,22 @@ import redis from '../../lib/redis';
+ import { sendEmail } from '../../lib/email';
+ import { normalizeLocation } from '../../../utils/normalizeLocation';
+ import { wasteCategories } from '../../../utils/wasteCategories';
++import { escapeHtml } from '../../../utils/escapeHtml';
++import { getClientIp, rateLimit } from '../../lib/ratelimit';
+ import crypto from 'crypto';
+ 
+ export async function POST(request: Request) {
+   try {
+     const { email, location, postalCode } = await request.json();
+ 
++    // Limity chronią przed zasypywaniem cudzych skrzynek mailami potwierdzającymi
++    if (!(await rateLimit(`subscribe-ip:${getClientIp(request)}`, 10, 60 * 60))) {
++      return NextResponse.json({ error: 'Zbyt wiele prób. Spróbuj później.' }, { status: 429 });
++    }
++    if (typeof email === 'string' && !(await rateLimit(`subscribe-email:${email.toLowerCase()}`, 3, 60 * 60))) {
++      return NextResponse.json({ error: 'Zbyt wiele prób dla tego adresu. Spróbuj później.' }, { status: 429 });
++    }
++
+     if (!email || !location || !postalCode) {
+       return NextResponse.json(
+         { error: 'Email, miejscowość i kod pocztowy są wymagane' },
+@@ -16,6 +26,11 @@ export async function POST(request: Request) {
+       );
+     }
+ 
++    if (typeof email !== 'string' || typeof location !== 'string' || typeof postalCode !== 'string'
++      || email.length > 254 || location.length > 100) {
++      return NextResponse.json({ error: 'Nieprawidłowe dane' }, { status: 400 });
++    }
++
+     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+     if (!emailRegex.test(email)) {
+       return NextResponse.json(
+@@ -84,9 +99,9 @@ export async function POST(request: Request) {
+     const html = `
+       <h3 style="text-align:center; margin-bottom:20px;">Potwierdź subskrypcję powiadomień o zbiórce śmieci</h3>
+       <p>Szanowni Państwo,</p>
+-      <p>Otrzymaliśmy prośbę o subskrypcję powiadomień o zbiórce śmieci dla lokalizacji <span style="color: green;">${postalCode} ${normalizedLocation}</span>.</p>
++      <p>Otrzymaliśmy prośbę o subskrypcję powiadomień o zbiórce śmieci dla lokalizacji <span style="color: green;">${escapeHtml(postalCode)} ${escapeHtml(normalizedLocation)}</span>.</p>
+       <p>Aby potwierdzić subskrypcję, kliknij w poniższy link:</p>
+-      <p><a href="${confirmLink}">Potwierdź subskrypcję</a></p>
++      <p><a href="${escapeHtml(confirmLink)}">Potwierdź subskrypcję</a></p>
+       <p>Link jest ważny przez 24 godziny. Jeśli nie chcesz subskrybować powiadomień, zignoruj tę wiadomość.</p>
+       <p>Pozdrawiam,<br>Autor TrashAlert</p>
+     `;
+@@ -97,7 +112,7 @@ export async function POST(request: Request) {
+   } catch (error) {
+     console.error('Błąd w /api/subscribe:', error);
+     return NextResponse.json(
+-      { error: 'Wystąpił błąd serwera', details: error instanceof Error ? error.message : 'Nieznany błąd' },
++      { error: 'Wystąpił błąd serwera' },
+       { status: 500 }
+     );
+   }
+diff --git a/app/api/unsubscribe/route.ts b/app/api/unsubscribe/route.ts
+index 05bafc7..5000095 100644
+--- a/app/api/unsubscribe/route.ts
++++ b/app/api/unsubscribe/route.ts
+@@ -2,12 +2,21 @@ import { NextResponse } from 'next/server';
+ import redis from '../../lib/redis';
+ import { sendEmail } from '../../lib/email';
+ import { normalizeLocation } from '../../../utils/normalizeLocation';
++import { escapeHtml } from '../../../utils/escapeHtml';
++import { getClientIp, rateLimit } from '../../lib/ratelimit';
+ import crypto from 'crypto';
+ 
+ export async function POST(request: Request) {
+   try {
+     const { email, location, postalCode } = await request.json();
+ 
++    if (!(await rateLimit(`unsubscribe-ip:${getClientIp(request)}`, 10, 60 * 60))) {
++      return NextResponse.json({ error: 'Zbyt wiele prób. Spróbuj później.' }, { status: 429 });
++    }
++    if (typeof email === 'string' && !(await rateLimit(`unsubscribe-email:${email.toLowerCase()}`, 3, 60 * 60))) {
++      return NextResponse.json({ error: 'Zbyt wiele prób dla tego adresu. Spróbuj później.' }, { status: 429 });
++    }
++
+     if (!email || !location || !postalCode) {
+       return NextResponse.json(
+         { error: 'Email, miejscowość i kod pocztowy są wymagane' },
+@@ -15,6 +24,11 @@ export async function POST(request: Request) {
+       );
+     }
+ 
++    if (typeof email !== 'string' || typeof location !== 'string' || typeof postalCode !== 'string'
++      || email.length > 254 || location.length > 100) {
++      return NextResponse.json({ error: 'Nieprawidłowe dane' }, { status: 400 });
++    }
++
+     const normalizedLocation = normalizeLocation(location);
+     const subscriptionKey = `subscriptions:${normalizedLocation}:${postalCode}`;
+     const pendingKey = `pending-unsubscriptions:${normalizedLocation}:${postalCode}:${email}`;
+@@ -49,9 +63,9 @@ export async function POST(request: Request) {
+     const html = `
+       <h3 style="text-align:center; margin-bottom:20px;">Potwierdź anulowanie subskrypcji powiadomień</h3>
+       <p>Szanowni Państwo,</p>
+-      <p>Otrzymaliśmy prośbę o anulowanie subskrypcji powiadomień o zbiórce śmieci dla lokalizacji <span style="color: green;">${postalCode} ${normalizedLocation}</span>.</p>
++      <p>Otrzymaliśmy prośbę o anulowanie subskrypcji powiadomień o zbiórce śmieci dla lokalizacji <span style="color: green;">${escapeHtml(postalCode)} ${escapeHtml(normalizedLocation)}</span>.</p>
+       <p>Aby potwierdzić anulowanie, kliknij w poniższy link:</p>
+-      <p><a href="${confirmLink}">Potwierdź anulowanie subskrypcji</a></p>
++      <p><a href="${escapeHtml(confirmLink)}">Potwierdź anulowanie subskrypcji</a></p>
+       <p>Link jest ważny przez 24 godziny. Jeśli nie chcesz anulować subskrypcji, zignoruj tę wiadomość.</p>
+       <p>Pozdrawiamy,<br>Zespół Zbiorka</p>
+     `;
+@@ -62,7 +76,7 @@ export async function POST(request: Request) {
+   } catch (error) {
+     console.error('Błąd w /api/unsubscribe:', error);
+     return NextResponse.json(
+-      { error: 'Wystąpił błąd serwera', details: error instanceof Error ? error.message : 'Nieznany błąd' },
++      { error: 'Wystąpił błąd serwera' },
+       { status: 500 }
+     );
+   }
+diff --git a/app/lib/auth.ts b/app/lib/auth.ts
+new file mode 100644
+index 0000000..63c84cc
+--- /dev/null
++++ b/app/lib/auth.ts
+@@ -0,0 +1,27 @@
++import crypto from 'crypto';
++
++/** Porównanie w stałym czasie (hashujemy, by długości były równe). */
++export function safeEqual(a: string, b: string): boolean {
++  const ha = crypto.createHash('sha256').update(a).digest();
++  const hb = crypto.createHash('sha256').update(b).digest();
++  return crypto.timingSafeEqual(ha, hb);
++}
++
++/**
++ * Autoryzacja Bearer (Vercel Cron wysyła `Authorization: Bearer $CRON_SECRET`).
++ * Gdy sekret nie jest ustawiony, odmawiamy dostępu (fail closed).
++ */
++export function isBearerAuthorized(request: Request, secret: string | undefined): boolean {
++  if (!secret) return false;
++  const header = request.headers.get('authorization') ?? '';
++  if (!header.startsWith('Bearer ')) return false;
++  return safeEqual(header.slice(7), secret);
++}
++
++/** Autoryzacja administratora przez nagłówek `x-admin-token`. */
++export function isAdminAuthorized(request: Request, secret: string | undefined): boolean {
++  if (!secret) return false;
++  const token = request.headers.get('x-admin-token') ?? '';
++  if (!token) return false;
++  return safeEqual(token, secret);
++}
+diff --git a/app/lib/ratelimit.ts b/app/lib/ratelimit.ts
+new file mode 100644
+index 0000000..052fc88
+--- /dev/null
++++ b/app/lib/ratelimit.ts
+@@ -0,0 +1,26 @@
++import redis from './redis';
++
++export function getClientIp(request: Request): string {
++  const fwd = request.headers.get('x-forwarded-for');
++  if (fwd) return fwd.split(',')[0].trim();
++  return request.headers.get('x-real-ip') ?? 'unknown';
++}
++
++/**
++ * Prosty rate limit (stałe okno) oparty o INCR + EXPIRE w Redisie.
++ * Zwraca true, gdy żądanie mieści się w limicie.
++ * Przy awarii Redisa przepuszcza ruch (fail open), żeby nie wyłączyć całej strony.
++ */
++export async function rateLimit(key: string, limit: number, windowSeconds: number): Promise<boolean> {
++  try {
++    const redisKey = `ratelimit:${key}`;
++    const count = await redis.incr(redisKey);
++    if (count === 1) {
++      await redis.expire(redisKey, windowSeconds);
++    }
++    return count <= limit;
++  } catch (error) {
++    console.error('Błąd rate limitu:', error);
++    return true;
++  }
++}
+diff --git a/app/modules/ScheduleForm.tsx b/app/modules/ScheduleForm.tsx
+index b2a390b..5305eeb 100644
+--- a/app/modules/ScheduleForm.tsx
++++ b/app/modules/ScheduleForm.tsx
+@@ -9,6 +9,7 @@ export default function ScheduleForm() {
+     const [postalCode, setPostalCode] = useState<string>('');
+     const [dates, setDates] = useState<string>('');
+     const [category, setCategory] = useState<string>('');
++    const [adminToken, setAdminToken] = useState<string>('');
+     const [status, setStatus] = useState<string | null>(null);
+ 
+     const wasteCategories = wasteCategoryOptions;
+@@ -60,7 +61,7 @@ export default function ScheduleForm() {
+ 
+             const res = await fetch('/api/schedule', {
+                 method: 'POST',
+-                headers: { 'Content-Type': 'application/json' },
++                headers: { 'Content-Type': 'application/json', 'x-admin-token': adminToken },
+                 body: JSON.stringify({ locations: locationList, postalCode, dates: dateArray, category }),
+             });
+ 
+@@ -169,6 +170,22 @@ export default function ScheduleForm() {
+                         required
+                     />
+                 </div>
++                <div className="form-group">
++                    <label htmlFor="adminToken" className="label">
++                        Token administratora
++                    </label>
++                    <input
++                        type="password"
++                        id="adminToken"
++                        name="adminToken"
++                        autoComplete="off"
++                        placeholder="Token administratora"
++                        value={adminToken}
++                        onChange={(e) => setAdminToken(e.target.value)}
++                        className="input"
++                        required
++                    />
++                </div>
+                 <button type="submit" className="button">
+                     Zapisz harmonogram
+                 </button>
+diff --git a/app/sitemap.ts b/app/sitemap.ts
+index dcb464d..91af2f3 100644
+--- a/app/sitemap.ts
++++ b/app/sitemap.ts
+@@ -34,17 +34,5 @@ export default function sitemap(): MetadataRoute.Sitemap {
+             changeFrequency: 'monthly',
+             priority: 0.5,
+         },
+-        {
+-            url: `${baseUrl}/schedule`,
+-            lastModified: new Date(),
+-            changeFrequency: 'monthly',
+-            priority: 0.5,
+-        },
+-        {
+-            url: `${baseUrl}/schedule`,
+-            lastModified: new Date(),
+-            changeFrequency: 'monthly',
+-            priority: 0.5,
+-        },
+     ]
+ }
+diff --git a/migrate-redis.js b/migrate-redis.js
+deleted file mode 100644
+index 3ae6747..0000000
+--- a/migrate-redis.js
++++ /dev/null
+@@ -1,76 +0,0 @@
+-//require('dotenv').config({ path: '.env.local' });
+-const Redis = require('ioredis');
+-const { normalizeLocation } = require('./utils/normalizeLocation.ts'); // Import funkcji
+-
+-// Loguj REDIS_URL, aby upewnić się, że jest wczytywany
+-console.log('REDIS_URL:', process.env.REDIS_URL || 'redis://localhost:6379');
+-
+-// Połączenie z Redis z lepszą obsługą błędów
+-const redis = new Redis("rediss://default:AYPNAAIjcDEyNzkxM2FjYTBlNmQ0NTlkYTRmOTI5ODJkNzI3ZjBmOXAxMA@open-muskrat-33741.upstash.io:6379");
+-
+-redis.on('error', (err) => {
+-  console.error('Błąd połączenia z Redis:', err.message);
+-});
+-
+-async function migrateRedisData() {
+-  try {
+-    console.log('Rozpoczynanie migracji danych w Redis...');
+-
+-    // Sprawdź, czy połączenie działa
+-    const pingResponse = await redis.ping();
+-    console.log('Połączenie z Redis działa! Odpowiedź PING:', pingResponse);
+-
+-    // Pobierz wszystkie klucze subskrypcji i harmonogramów
+-    const subscriptionKeys = await redis.keys('subscriptions:*:*');
+-    const scheduleKeys = await redis.keys('schedule:*:*');
+-
+-    // Migracja kluczy subskrypcji
+-    console.log(`Znaleziono ${subscriptionKeys.length} kluczy subskrypcji do migracji.`);
+-    for (const oldKey of subscriptionKeys) {
+-      const [, oldLocation, postalCode] = oldKey.split(':');
+-      const newLocation = await normalizeLocation(oldLocation); // Użyj nowej funkcji
+-      const newKey = `subscriptions:${newLocation}:${postalCode}`;
+-
+-      if (oldKey !== newKey) {
+-        const subscribers = await redis.smembers(oldKey);
+-        if (subscribers.length > 0) {
+-          await redis.sadd(newKey, ...subscribers);
+-          console.log(`Przeniesiono subskrypcje z ${oldKey} do ${newKey}`);
+-        }
+-        await redis.del(oldKey);
+-        console.log(`Usunięto stary klucz: ${oldKey}`);
+-      } else {
+-        console.log(`Klucz ${oldKey} już jest znormalizowany, pomijam.`);
+-      }
+-    }
+-
+-    // Migracja kluczy harmonogramów
+-    console.log(`Znaleziono ${scheduleKeys.length} kluczy harmonogramów do migracji.`);
+-    for (const oldKey of scheduleKeys) {
+-      const [, oldLocation, postalCode, category] = oldKey.split(':');
+-      const newLocation = await normalizeLocation(oldLocation); // Użyj nowej funkcji
+-      const newKey = `schedule:${newLocation}:${postalCode}:${category}`;
+-
+-      if (oldKey !== newKey) {
+-        const dates = await redis.smembers(oldKey);
+-        if (dates.length > 0) {
+-          await redis.sadd(newKey, ...dates);
+-          console.log(`Przeniesiono harmonogram z ${oldKey} do ${newKey}`);
+-        }
+-        await redis.del(oldKey);
+-        console.log(`Usunięto stary klucz: ${oldKey}`);
+-      } else {
+-        console.log(`Klucz ${oldKey} już jest znormalizowany, pomijam.`);
+-      }
+-    }
+-
+-    console.log('Migracja zakończona pomyślnie!');
+-  } catch (error) {
+-    console.error('Błąd podczas migracji:', error.message);
+-  } finally {
+-    await redis.quit();
+-  }
+-}
+-
+-// Uruchom migrację
+-migrateRedisData();
+\ No newline at end of file
+diff --git a/next.config.ts b/next.config.ts
+index 7ecfb8f..b22af96 100644
+--- a/next.config.ts
++++ b/next.config.ts
+@@ -1,4 +1,5 @@
+-/** @type {import('next').NextConfig} */
+-const nextConfig = {};
++import type { NextConfig } from 'next';
+ 
+-module.exports = nextConfig;
+\ No newline at end of file
++const nextConfig: NextConfig = {};
++
++export default nextConfig;
+diff --git a/utils/dates.ts b/utils/dates.ts
+new file mode 100644
+index 0000000..dbde1e0
+--- /dev/null
++++ b/utils/dates.ts
+@@ -0,0 +1,13 @@
++/** Dzisiejsza data (YYYY-MM-DD) w strefie Europe/Warsaw, niezależnie od strefy serwera. */
++export function todayInWarsaw(now: Date = new Date()): string {
++  // Format szwedzki (sv-SE) daje dokładnie YYYY-MM-DD.
++  return new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Warsaw' }).format(now);
++}
++
++/** Sprawdza format YYYY-MM-DD oraz to, że data faktycznie istnieje (np. odrzuca 2025-02-31). */
++export function isValidIsoDate(value: string): boolean {
++  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
++  const [y, m, d] = value.split('-').map(Number);
++  const date = new Date(Date.UTC(y, m - 1, d));
++  return date.getUTCFullYear() === y && date.getUTCMonth() === m - 1 && date.getUTCDate() === d;
++}
+diff --git a/utils/escapeHtml.ts b/utils/escapeHtml.ts
+new file mode 100644
+index 0000000..222be88
+--- /dev/null
++++ b/utils/escapeHtml.ts
+@@ -0,0 +1,12 @@
++const map: Record<string, string> = {
++  '&': '&amp;',
++  '<': '&lt;',
++  '>': '&gt;',
++  '"': '&quot;',
++  "'": '&#39;',
++};
++
++/** Ucieka znaki specjalne HTML przed wstawieniem tekstu użytkownika do maila. */
++export function escapeHtml(value: unknown): string {
++  return String(value ?? '').replace(/[&<>"']/g, (ch) => map[ch]);
++}

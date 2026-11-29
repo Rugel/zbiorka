@@ -9,6 +9,7 @@ export default function ScheduleForm() {
     const [postalCode, setPostalCode] = useState<string>('');
     const [dates, setDates] = useState<string>('');
     const [category, setCategory] = useState<string>('');
+    const [adminToken, setAdminToken] = useState<string>('');
     const [status, setStatus] = useState<string | null>(null);
 
     const wasteCategories = wasteCategoryOptions;
@@ -60,7 +61,7 @@ export default function ScheduleForm() {
 
             const res = await fetch('/api/schedule', {
                 method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
+                headers: { 'Content-Type': 'application/json', 'x-admin-token': adminToken },
                 body: JSON.stringify({ locations: locationList, postalCode, dates: dateArray, category }),
             });
 
@@ -165,6 +166,22 @@ export default function ScheduleForm() {
                         placeholder="Daty zbiórek (np. 2025-03-18, 2025-04-15)"
                         value={dates}
                         onChange={(e) => setDates(e.target.value)}
+                        className="input"
+                        required
+                    />
+                </div>
+                <div className="form-group">
+                    <label htmlFor="adminToken" className="label">
+                        Token administratora
+                    </label>
+                    <input
+                        type="password"
+                        id="adminToken"
+                        name="adminToken"
+                        autoComplete="off"
+                        placeholder="Token administratora"
+                        value={adminToken}
+                        onChange={(e) => setAdminToken(e.target.value)}
                         className="input"
                         required
                     />
