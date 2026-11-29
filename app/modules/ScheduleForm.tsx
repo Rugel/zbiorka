@@ -1,16 +1,24 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import Swal from 'sweetalert2';
 import { wasteCategoryOptions } from '../../utils/wasteCategories';
 
 export default function ScheduleForm() {
+    const adminTokenStorageKey = 'trashalert-admin-token';
     const [locations, setLocations] = useState<string>('');
     const [postalCode, setPostalCode] = useState<string>('');
     const [dates, setDates] = useState<string>('');
     const [category, setCategory] = useState<string>('');
     const [adminToken, setAdminToken] = useState<string>('');
     const [status, setStatus] = useState<string | null>(null);
+
+    useEffect(() => {
+        const savedAdminToken = localStorage.getItem(adminTokenStorageKey);
+        if (savedAdminToken) {
+            setAdminToken(savedAdminToken);
+        }
+    }, []);
 
     const wasteCategories = wasteCategoryOptions;
 
@@ -78,6 +86,7 @@ export default function ScheduleForm() {
                 return;
             }
 
+            localStorage.setItem(adminTokenStorageKey, adminToken);
             setStatus('✅ Harmonogram zapisany!');
             Swal.fire({
                 icon: 'success',
