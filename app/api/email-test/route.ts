@@ -11,13 +11,6 @@ export async function POST(request: Request) {
 
     const subject = '✅ Test powiadomienia o zbiórce odpadów – TrashAlert';
 
-    const text = `To testowy e-mail z aplikacji TrashAlert. Wszystko działa poprawnie – możesz teraz zasubskrybować darmowe powiadomienia o wywozie odpadów komunalnych dla swojej miejscowości lub ulicy.
-
-Odwiedź: https://zbiorka.vercel.app
-
-Pozdrawiamy,
-Zespół TrashAlert`;
-
     const html = `
 <!DOCTYPE html>
 <html lang="pl">
@@ -34,7 +27,6 @@ Zespół TrashAlert`;
           <!-- Header -->
           <tr>
             <td align="center" style="background:#3c8500; padding:32px 24px;">
-              <img src="https://zbiorka.vercel.app/logo.png" alt="Zbiórka Odpadów Logo" style="max-width:160px; height:auto; display:block; margin:0 auto;" />
               <h1 style="margin:16px 0 0 0; font-size:24px; color:#ffffff; font-weight:800; letter-spacing:-0.02em;">TrashAlert</h1>
             </td>
           </tr>
@@ -75,7 +67,7 @@ Zespół TrashAlert`;
 </body>
 </html>`;
 
-    await sendEmail(to, subject, text, html);
+    await sendEmail(to, subject, html);
 
     return NextResponse.json({ message: 'E-mail wysłany pomyślnie' });
   } catch (error) {
