@@ -11,11 +11,9 @@ export async function POST(request: Request) {
 
     const subject = '✅ Test powiadomienia o zbiórce odpadów – TrashAlert';
 
-    const text = `Cześć!
+    const text = `To testowy e-mail z aplikacji TrashAlert. Wszystko działa poprawnie – możesz teraz zasubskrybować darmowe powiadomienia o wywozie odpadów komunalnych dla swojej miejscowości lub ulicy.
 
-To testowy e-mail z aplikacji TrashAlert. Wszystko działa poprawnie – możesz teraz zasubskrybować darmowe powiadomienia o wywozie odpadów komunalnych dla swojej miejscowości lub ulicy.
-
-Odwiedź nas: https://zbiorka.vercel.app
+Odwiedź: https://zbiorka.vercel.app
 
 Pozdrawiamy,
 Zespół TrashAlert`;
