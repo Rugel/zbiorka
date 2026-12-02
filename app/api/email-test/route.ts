@@ -67,7 +67,7 @@ export async function POST(request: Request) {
 </body>
 </html>`;
 
-    await sendEmail(to, subject, html);
+    await sendEmail(to, subject, '', html);
 
     return NextResponse.json({ message: 'E-mail wysłany pomyślnie' });
   } catch (error) {
