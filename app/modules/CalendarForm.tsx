@@ -47,10 +47,26 @@ function escapeIcs(value: string) {
     return value.replaceAll('\\', '\\\\').replaceAll('\n', '\\n').replaceAll(',', '\\,').replaceAll(';', '\\;');
 }
 
-function nextDayIso(date: string) {
-    const nextDay = new Date(`${date}T12:00:00Z`);
-    nextDay.setUTCDate(nextDay.getUTCDate() + 1);
-    return nextDay.toISOString().slice(0, 10).replaceAll('-', '');
+function localDateTime(date: string, time: string) {
+    return `${date.replaceAll('-', '')}T${time.replace(':', '')}00`;
+}
+
+function addHourToLocalDateTime(date: string, time: string) {
+    const [year, month, day] = date.split('-').map(Number);
+    const [hours, minutes] = time.split(':').map(Number);
+    const end = new Date(Date.UTC(year, month - 1, day, hours + 1, minutes));
+    const endDate = end.toISOString().slice(0, 10);
+    const endTime = end.toISOString().slice(11, 16);
+    return localDateTime(endDate, endTime);
+}
+
+function addMinutesToLocalDateTime(date: string, time: string, minutesToAdd: number) {
+    const [year, month, day] = date.split('-').map(Number);
+    const [hours, minutes] = time.split(':').map(Number);
+    const end = new Date(Date.UTC(year, month - 1, day, hours, minutes + minutesToAdd));
+    const endDate = end.toISOString().slice(0, 10);
+    const endTime = end.toISOString().slice(11, 16);
+    return localDateTime(endDate, endTime);
 }
 
 function previousDayIso(date: string) {
@@ -59,63 +75,51 @@ function previousDayIso(date: string) {
     return previousDay.toISOString().slice(0, 10);
 }
 
-function localWarsawTimeToUtc(date: string, time: string) {
-    const [year, month, day] = date.split('-').map(Number);
-    const [hours, minutes] = time.split(':').map(Number);
-    const desiredUtc = Date.UTC(year, month - 1, day, hours, minutes);
-    const parts = new Intl.DateTimeFormat('en-CA', {
-        timeZone: 'Europe/Warsaw',
-        year: 'numeric',
-        month: '2-digit',
-        day: '2-digit',
-        hour: '2-digit',
-        minute: '2-digit',
-        second: '2-digit',
-        hourCycle: 'h23',
-    }).formatToParts(new Date(desiredUtc));
-    const values = Object.fromEntries(parts.filter((part) => part.type !== 'literal').map((part) => [part.type, part.value]));
-    const displayedAsUtc = Date.UTC(Number(values.year), Number(values.month) - 1, Number(values.day), Number(values.hour), Number(values.minute), Number(values.second));
-    const offset = displayedAsUtc - desiredUtc;
-    return new Date(desiredUtc - offset);
-}
-
-function icsDateTime(date: string, time: string) {
-    return localWarsawTimeToUtc(date, time).toISOString().replaceAll(/[-:.]/g, '').slice(0, 15) + 'Z';
-}
-
 function downloadIcs(events: GroupedCalendarEvent[], location: string, postalCode: string, morningTime: string, previousDayTime: string, includePreviousDayReminder: boolean) {
     const now = new Date().toISOString().replaceAll(/[-:.]/g, '').slice(0, 15) + 'Z';
     const icsEvents = events.map((event, index) => {
         const previousDay = previousDayIso(event.date);
-        const icsEvent = [
+        const collectionEvent = [
             'BEGIN:VEVENT',
-            `UID:trashalert-${event.date}-${index}@zbiorka.vercel.app`,
+            `UID:trashalert-collection-${event.date}-${index}@zbiorka.vercel.app`,
             `DTSTAMP:${now}`,
-            `DTSTART;VALUE=DATE:${event.date.replaceAll('-', '')}`,
-            `DTEND;VALUE=DATE:${nextDayIso(event.date)}`,
+            `DTSTART;TZID=Europe/Warsaw:${localDateTime(event.date, morningTime)}`,
+            `DTEND;TZID=Europe/Warsaw:${addHourToLocalDateTime(event.date, morningTime)}`,
             `SUMMARY:${escapeIcs(eventTitle(event))}`,
             `LOCATION:${escapeIcs(`${postalCode} ${location}`)}`,
             `DESCRIPTION:${escapeIcs(eventDescription(event, location, postalCode))}`,
             'BEGIN:VALARM',
             'ACTION:DISPLAY',
             'DESCRIPTION:Poranne przypomnienie o zbiórce odpadów',
-            `TRIGGER;VALUE=DATE-TIME:${icsDateTime(event.date, morningTime)}`,
+            'TRIGGER:-PT0M',
             'END:VALARM',
+            'END:VEVENT',
         ];
 
+        const icsEventsForDay = [collectionEvent.join('\r\n')];
+
         if (includePreviousDayReminder) {
-            icsEvent.push(
+            const reminderEvent = [
+                'BEGIN:VEVENT',
+                `UID:trashalert-reminder-${event.date}-${index}@zbiorka.vercel.app`,
+                `DTSTAMP:${now}`,
+                `DTSTART;TZID=Europe/Warsaw:${localDateTime(previousDay, previousDayTime)}`,
+                `DTEND;TZID=Europe/Warsaw:${addMinutesToLocalDateTime(previousDay, previousDayTime, 15)}`,
+                `SUMMARY:${escapeIcs(`Jutro odbiór odpadów – ${event.labels.join(', ')}`)}`,
+                `LOCATION:${escapeIcs(`${postalCode} ${location}`)}`,
+                `DESCRIPTION:${escapeIcs(`Jutro odbędą się odbiory: ${event.labels.join(', ')}. Lokalizacja: ${postalCode} ${location}. Pamiętaj o wystawieniu odpadów.\n\nTrashAlert`)}`,
                 'BEGIN:VALARM',
                 'ACTION:DISPLAY',
                 'DESCRIPTION:Informacja o jutrzejszej zbiórce odpadów',
-                `TRIGGER;VALUE=DATE-TIME:${icsDateTime(previousDay, previousDayTime)}`,
+                'TRIGGER:-PT0M',
                 'END:VALARM',
-            );
+                'END:VEVENT',
+            ];
+            icsEventsForDay.push(reminderEvent.join('\r\n'));
         }
 
-        icsEvent.push('END:VEVENT');
-        return icsEvent.join('\r\n');
-    });
+        return icsEventsForDay;
+    }).flat();
 
     const content = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//TrashAlert//Harmonogram odpadow//PL', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH', ...icsEvents, 'END:VCALENDAR'].join('\r\n');
     const blob = new Blob([content], { type: 'text/calendar;charset=utf-8' });
@@ -236,7 +240,7 @@ export default function CalendarForm() {
                     <small className="field-help">Domyślnie: 06:00</small>
                 </div>
                 <div className="form-group">
-                    <label htmlFor="calendar-previous-day-time" className="label">Informacja dzień wcześniej</label>
+                    <label htmlFor="calendar-previous-day-time" className="label">Osobne wydarzenie informacyjne dzień wcześniej</label>
                     <label className="checkbox-label">
                         <input
                             id="calendar-previous-day-reminder"
@@ -244,7 +248,7 @@ export default function CalendarForm() {
                             checked={includePreviousDayReminder}
                             onChange={(event) => setIncludePreviousDayReminder(event.target.checked)}
                         />
-                        Włącz przypomnienie dzień wcześniej
+                        Dodaj osobne wydarzenie dzień wcześniej
                     </label>
                     <input id="calendar-previous-day-time" className="input" type="time" value={previousDayTime} onChange={(event) => setPreviousDayTime(event.target.value)} disabled={!includePreviousDayReminder} required={includePreviousDayReminder} />
                     <small className="field-help">Domyślnie: 19:00</small>
@@ -261,7 +265,7 @@ export default function CalendarForm() {
                     <div className="calendar-actions">
                         <div>
                             <h2 className="calendar-heading">Dni zbiórki: {sortedEvents.length}</h2>
-                            <p className="calendar-help">Sortymenty przypadające na ten sam dzień są połączone w jedno przypomnienie. Godzina porannego przypomnienia: {morningTime}{includePreviousDayReminder ? `, informacja dzień wcześniej: ${previousDayTime}` : ', bez informacji dzień wcześniej'}.</p>
+                            <p className="calendar-help">Sortymenty przypadające na ten sam dzień są połączone w jedno wydarzenie. {includePreviousDayReminder ? `Dzień wcześniej zostanie dodane osobne wydarzenie informacyjne o ${previousDayTime}.` : 'Wydarzenie informacyjne dzień wcześniej jest wyłączone.'} Wydarzenie zbiórki rozpoczyna się o {morningTime}.</p>
                         </div>
                         <button type="button" className="button" onClick={() => downloadIcs(sortedEvents, location, postalCode, morningTime, previousDayTime, includePreviousDayReminder)}>Dodaj wszystkie terminy</button>
                     </div>
