@@ -28,6 +28,7 @@ export default function Navigation() {
   const menuItems = [
     { id: 'home', label: 'Home', href: '/' },
     { id: 'subscribe', label: 'Subskrypcja', href: '/subscribe' },
+    { id: 'calendar', label: 'Kalendarz', href: '/calendar' },
     { id: 'unsubscribe', label: 'Anulowanie', href: '/unsubscribe' },
     { id: 'contact', label: 'Kontakt', href: '/contact' }
   ];

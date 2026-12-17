@@ -15,12 +15,30 @@ const Main = () =>
         </ul>
 
         <h4>🚀 Dlaczego warto korzystać z TrashAlert?</h4>
-        <p>Segregacja odpadów to nasz wspólny obowiązek, ale śledzenie różnych terminów dla plastiku, szkła czy bio bywa kłopotliwe - nasza aplikacja ułatwia to zadanie:</p>
+        <p>Segregacja odpadów to nasz wspólny obowiązek, ale pamiętanie o różnych terminach dla plastiku, szkła czy bio bywa kłopotliwe. W TrashAlert możesz wybrać najwygodniejszy sposób otrzymywania przypomnień:</p>
         <ul className="benefits-list">
-            <li><strong>Automatyczne powiadomienia e-mail</strong> – Przypomnienie o wywozie trafi do Ciebie wieczorem lub rano, dokładnie wtedy, gdy jest potrzebne.</li>
+            <li><strong>Powiadomienia e-mail</strong> – otrzymuj informacje o terminach odbioru bezpośrednio na swoją skrzynkę.</li>
+            <li><strong>Przypomnienia w kalendarzu</strong> – dodaj terminy do Google Calendar lub Microsoft Outlook i ustaw dogodne godziny przypomnień.</li>
+            <li><strong>E-mail i kalendarz jednocześnie</strong> – korzystaj z obu form powiadomień, aby mieć pewność, że nie przegapisz żadnego terminu.</li>
             <li><strong>Wszystkie frakcje odpadów</strong> – Obsługujemy odpady zmieszane, plastik, szkło, papier, odpady bio oraz wielkogabaryty.</li>
-            <li><strong>Darmowa subskrypcja</strong> – Usługa jest całkowicie bezpłatna dla mieszkańców obsługiwanych miejscowości.</li>
+            <li><strong>Bezpłatna usługa</strong> – powiadomienia e-mail i możliwość dodania terminów do kalendarza są dostępne bez opłat dla mieszkańców obsługiwanych miejscowości.</li>
         </ul>
+
+        <section className="calendar-promotion" aria-labelledby="calendar-promotion-title">
+            <h4 id="calendar-promotion-title">📅 Dodaj terminy zbiórek do swojego kalendarza</h4>
+            <p>
+                Wolisz korzystać z własnego kalendarza? Możesz dodać przyszłe terminy odbioru odpadów do <strong>Google Calendar</strong> lub <strong>Microsoft Outlook</strong>.
+                Sortymenty odbierane tego samego dnia zostaną połączone w jedno przypomnienie.
+            </p>
+            <ul className="calendar-promotion-list">
+                <li>ustaw własną godzinę przypomnienia w dniu zbiórki,</li>
+                <li>włącz lub wyłącz informację dzień wcześniej,</li>
+                <li>dodaj cały przyszły harmonogram jednym kliknięciem.</li>
+            </ul>
+            <a className="button calendar-promotion-button" href="/calendar">
+                Dodaj terminy do kalendarza
+            </a>
+        </section>
 
         <h4>🛠️ Jak aktywować powiadomienia o zbiórce?</h4>
         <ol className="steps-list">
@@ -28,6 +46,9 @@ const Main = () =>
             <li><strong>Odbieraj przypomnienia</strong><br />W dniu zbiórki (lub dzień wcześniej) otrzymasz czytelną informację o tym, jakie odpady są dziś odbierane.</li>
             <li><strong>Dbaj o środowisko</strong><br />Dzięki terminowemu wystawianiu worków wspierasz proces recyklingu w swojej gminie.</li>
         </ol>
+        <a className="button email-promotion-button" href="/subscribe">
+            Dodaj powiadomienia e-mail
+        </a>
 
         <style jsx>{`
             .locations-list, .benefits-list, .steps-list {
@@ -41,6 +62,27 @@ const Main = () =>
             }
             .steps-list li {
                 margin-bottom: 1.25rem;
+            }
+            .calendar-promotion {
+                margin: 2rem 0 0;
+                padding-top: 2rem;
+                border-top: 1px dashed var(--border);
+            }
+            .calendar-promotion-list {
+                margin-bottom: 1.25rem;
+            }
+            .calendar-promotion-button {
+                text-decoration: none;
+            }
+            .email-promotion-button {
+                text-decoration: none;
+                margin-top: 0.25rem;
+            }
+            @media (max-width: 640px) {
+                .calendar-promotion-button,
+                .email-promotion-button {
+                    width: 100%;
+                }
             }
         `}</style>
     </main>;
