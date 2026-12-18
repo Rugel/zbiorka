@@ -8,12 +8,18 @@ export default function ScheduleForm() {
     const adminTokenStorageKey = 'trashalert-admin-token';
     const [locations, setLocations] = useState<string>('');
     const [postalCode, setPostalCode] = useState<string>('');
+    const [postalCodes, setPostalCodes] = useState<string[]>([]);
     const [dates, setDates] = useState<string>('');
     const [category, setCategory] = useState<string>('');
     const [adminToken, setAdminToken] = useState<string>('');
     const [status, setStatus] = useState<string | null>(null);
 
     useEffect(() => {
+        fetch('/api/postal-codes')
+            .then((response) => response.ok ? response.json() : { postalCodes: [] })
+            .then((data) => setPostalCodes(data.postalCodes || []))
+            .catch(() => setPostalCodes([]));
+
         const savedAdminToken = localStorage.getItem(adminTokenStorageKey);
         if (savedAdminToken) {
             setAdminToken(savedAdminToken);
@@ -139,8 +145,12 @@ export default function ScheduleForm() {
                         value={postalCode}
                         onChange={(e) => setPostalCode(e.target.value)}
                         className="input"
+                        list="schedule-postal-codes"
                         required
                     />
+                    <datalist id="schedule-postal-codes">
+                        {postalCodes.map((code) => <option key={code} value={code} />)}
+                    </datalist>
                 </div>
                 <div className="form-group">
                     <label htmlFor="category" className="label">

@@ -7,6 +7,7 @@ export default function UnsubscribeForm() {
     const [email, setEmail] = useState<string>('');
     const [location, setLocation] = useState<string>('');
     const [postalCode, setPostalCode] = useState<string>('');
+    const [postalCodes, setPostalCodes] = useState<string[]>([]);
     const [status, setStatus] = useState<string | null>(null);
     const [suggestions, setSuggestions] = useState<string[]>([]); // Lista sugestii miejscowości/ulic
 
@@ -86,6 +87,11 @@ export default function UnsubscribeForm() {
 
     // Efekt do pobierania sugestii przy zmianie kodu pocztowego
     useEffect(() => {
+        fetch('/api/postal-codes')
+            .then((response) => response.ok ? response.json() : { postalCodes: [] })
+            .then((data) => setPostalCodes(data.postalCodes || []))
+            .catch(() => setPostalCodes([]));
+
         if (postalCode) {
             fetchSuggestions(postalCode);
         } else {
@@ -129,8 +135,12 @@ export default function UnsubscribeForm() {
                         value={postalCode}
                         onChange={(e) => setPostalCode(e.target.value)}
                         className="input"
+                        list="unsubscribe-postal-codes"
                         required
                     />
+                    <datalist id="unsubscribe-postal-codes">
+                        {postalCodes.map((code) => <option key={code} value={code} />)}
+                    </datalist>
                 </div>
 
                 <div className="form-group">
