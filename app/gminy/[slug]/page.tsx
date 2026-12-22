@@ -61,8 +61,8 @@ export default async function MunicipalityPage({ params }: PageProps) {
         <h2>Jak sprawdzić termin odbioru odpadów?</h2>
         <p>Wybierz swoją miejscowość lub ulicę oraz kod pocztowy. Kod pocztowy służy do znalezienia właściwego harmonogramu i nie określa gminy.</p>
         <div style={{ display: 'flex', gap: '1rem', flexWrap: 'wrap' }}>
-          <Link className="button" href={`/subscribe?municipality=${municipality.slug}`}>Włącz powiadomienia e-mail</Link>
-          <Link className="button" href={`/calendar?municipality=${municipality.slug}`}>Dodaj terminy do kalendarza</Link>
+          <Link className="button" href="/subscribe">Włącz powiadomienia e-mail</Link>
+          <Link className="button" href="/calendar">Dodaj terminy do kalendarza</Link>
         </div>
         <h2>Najczęstsze pytania</h2>
         <h3>Czy Cedzyna należy do gminy Górno?</h3>

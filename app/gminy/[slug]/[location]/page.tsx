@@ -36,8 +36,8 @@ export default async function LocationPage({ params }: PageProps) {
         <p>{location} znajduje się w gminie {municipality.name} ({municipality.county}). Kod pocztowy może być inny niż w pozostałej części gminy — wybierz właściwy kod, aby otrzymać odpowiedni harmonogram.</p>
         <p>Możesz otrzymywać bezpłatne powiadomienia e-mail o terminach odbioru odpadów lub dodać harmonogram do kalendarza.</p>
         <div style={{ display: 'flex', gap: '1rem', flexWrap: 'wrap' }}>
-          <Link className="button" href={`/subscribe?municipality=${encodeURIComponent(location)}`}>Włącz powiadomienia</Link>
-          <Link className="button" href={`/calendar?municipality=${encodeURIComponent(location)}`}>Dodaj do kalendarza</Link>
+          <Link className="button" href="/subscribe">Włącz powiadomienia</Link>
+          <Link className="button" href="/calendar">Dodaj do kalendarza</Link>
         </div>
       </main>
     </>
