@@ -1,4 +1,5 @@
 "use client";
+import Link from 'next/link';
 
 const Main = () =>
     <main>
@@ -6,12 +7,12 @@ const Main = () =>
         <p>Czy zdarza Ci się zapomnieć o dniu odbioru śmieci? A może zastanawiasz się, kiedy wystawić żółty worek na plastiki, a kiedy zielony na szkło? Prawidłowa <strong>ekologiczna gospodarka odpadami</strong> zaczyna się od organizacji zadań.</p>
         <p>Dzięki aplikacji <strong>TrashAlert</strong> możesz pożegnać się z uciążliwym sprawdzaniem papierowych haromonogramów. To proste, intuicyjne rozwiązanie, które pomoże Ci zadbać o porządek i ekologię bez instalowania zbędnych aplikacji na telefonie. Otrzymuj darmowe <strong>powiadomienia e-mail o wywozie śmieci</strong> bezpośrednio na swoją skrzynkę.</p>
 
-        <h4>📍 Obsługiwane lokalizacje (gmina Łagów, gmina Górno, Cedzyna)</h4>
-        <p>Obecnie wspieramy <strong>harmonogram odbioru odpadów</strong> dla następujących obszarów i gmin:</p>
+        <h4>📍 Obsługiwane gminy i miejscowości</h4>
+        <p>Obecnie wspieramy <strong>harmonogram odbioru odpadów</strong> dla gminy Łagów oraz gminy Górno, w tym miejscowości Cedzyna.</p>
         <ul className="locations-list">
-            <li><a href="https://www.lagowgmina.pl/asp/harmonogram-zbiorki-odpadow-komunalnych,108,,1" target="_blank" rel="noopener noreferrer">gm. Łagów (powiat kielecki)</a> – aktualne terminy odbioru 2026.</li>
-            <li><a href="https://www.gorno.pl/asp/pliki/2025/12/haronogram_gorno_2026.pdf" target="_blank" rel="noopener noreferrer">Cedzyna (powiat kielecki)</a> – zbiórka odpadów komunalnych.</li>
-            <li><a href="https://www.gorno.pl/asp/pliki/2025/12/haronogram_gorno_2026.pdf" target="_blank" rel="noopener noreferrer">gm. Górno (powiat kielecki)</a> – harmonogram wywozu śmieci 2026.</li>
+            <li><Link href="/gminy/lagow">Harmonogram śmieci w gminie Łagów</Link> – aktualne terminy odbioru 2026.</li>
+            <li><Link href="/gminy/gorno">Harmonogram śmieci w gminie Górno</Link> – terminy dla wszystkich obsługiwanych miejscowości.</li>
+            <li><Link href="/gminy/gorno/cedzyna">Harmonogram śmieci w Cedzynie</Link> – Cedzyna należy do gminy Górno, mimo odrębnego kodu pocztowego.</li>
         </ul>
 
         <h4>🚀 Dlaczego warto korzystać z TrashAlert?</h4>

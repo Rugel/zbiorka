@@ -153,9 +153,13 @@ export default function CalendarForm() {
     const [events, setEvents] = useState<CalendarEvent[]>([]);
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState<string | null>(null);
+    const [municipality, setMunicipality] = useState<string>('');
 
     useEffect(() => {
-        fetch('/api/postal-codes')
+        const municipalityFromUrl = new URLSearchParams(window.location.search).get('municipality') || '';
+        setMunicipality(municipalityFromUrl);
+        const municipalityQuery = municipalityFromUrl ? `?municipality=${encodeURIComponent(municipalityFromUrl)}` : '';
+        fetch(`/api/postal-codes${municipalityQuery}`)
             .then((response) => response.ok ? response.json() : { postalCodes: [] })
             .then((data) => setPostalCodes(data.postalCodes || []))
             .catch(() => setPostalCodes([]));
@@ -165,14 +169,15 @@ export default function CalendarForm() {
             return;
         }
 
-        fetch(`/api/locations?postalCode=${encodeURIComponent(postalCode)}`)
+        const locationMunicipalityQuery = municipality ? `&municipality=${encodeURIComponent(municipality)}` : '';
+        fetch(`/api/locations?postalCode=${encodeURIComponent(postalCode)}${locationMunicipalityQuery}`)
             .then(async (response) => {
                 if (!response.ok) return { locations: [] };
                 return response.json();
             })
             .then((data) => setSuggestions(data.locations || []))
             .catch(() => setSuggestions([]));
-    }, [postalCode]);
+    }, [postalCode, municipality]);
 
     const futureEvents = useMemo(
         () => events.filter((event) => event.date >= todayInWarsaw()),

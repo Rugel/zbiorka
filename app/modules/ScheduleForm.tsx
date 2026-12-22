@@ -4,6 +4,7 @@ import React, { useEffect, useState } from 'react';
 import Swal from 'sweetalert2';
 import { wasteCategoryOptions } from '../../utils/wasteCategories';
 import { formatPostalCode } from '../../utils/postalCode';
+import { municipalities } from '../lib/municipalities';
 
 type PostalCodeOption = {
     postalCode: string;
@@ -19,9 +20,11 @@ export default function ScheduleForm() {
     const [category, setCategory] = useState<string>('');
     const [adminToken, setAdminToken] = useState<string>('');
     const [status, setStatus] = useState<string | null>(null);
+    const [municipality, setMunicipality] = useState<string>('');
 
     useEffect(() => {
-        fetch('/api/postal-codes')
+        const municipalityQuery = municipality ? `?municipality=${encodeURIComponent(municipality)}` : '';
+        fetch(`/api/postal-codes${municipalityQuery}`)
             .then((response) => response.ok ? response.json() : { postalCodes: [] })
             .then((data) => setPostalCodes(data.postalCodes || []))
             .catch(() => setPostalCodes([]));
@@ -30,7 +33,7 @@ export default function ScheduleForm() {
         if (savedAdminToken) {
             setAdminToken(savedAdminToken);
         }
-    }, []);
+    }, [municipality]);
 
     const wasteCategories = wasteCategoryOptions;
 
@@ -42,12 +45,12 @@ export default function ScheduleForm() {
     const handleSchedule = async (e: React.FormEvent<HTMLFormElement>) => {
         e.preventDefault();
 
-        if (!locations || !postalCode || !category || !dates) {
+        if (!municipality || !locations || !postalCode || !category || !dates) {
             setStatus('❌ Proszę wypełnić wszystkie pola.');
             Swal.fire({
                 icon: 'error',
                 title: 'Błąd!',
-                text: 'Proszę wypełnić wszystkie pola formularza.',
+                text: 'Proszę wybrać gminę i wypełnić wszystkie pola formularza.',
                 confirmButtonText: 'OK',
             });
             return;
@@ -82,7 +85,7 @@ export default function ScheduleForm() {
             const res = await fetch('/api/schedule', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json', 'x-admin-token': adminToken },
-                body: JSON.stringify({ locations: locationList, postalCode, dates: dateArray, category }),
+                body: JSON.stringify({ locations: locationList, postalCode, dates: dateArray, category, municipality }),
             });
 
             const data = await res.json();
@@ -124,6 +127,22 @@ export default function ScheduleForm() {
                 <b>Wypełnij poniższe pola, aby dodać harmonogram zbiórek odpadów.</b>
             </p>
             <form onSubmit={handleSchedule} className="form">
+                <div className="form-group">
+                    <label htmlFor="municipality" className="label">Gmina</label>
+                    <select
+                        id="municipality"
+                        name="municipality"
+                        value={municipality}
+                        onChange={(e) => setMunicipality(e.target.value)}
+                        className="input"
+                        required
+                    >
+                        <option value="" disabled>Wybierz gminę</option>
+                        {municipalities.map((item) => (
+                            <option key={item.slug} value={item.slug}>{item.name}</option>
+                        ))}
+                    </select>
+                </div>
                 <div className="form-group">
                     <label htmlFor="locations" className="label">
                         Miejscowości lub ulice

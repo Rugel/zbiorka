@@ -5,6 +5,7 @@ import { wasteCategories } from '../../../utils/wasteCategories';
 import { isValidIsoDate } from '../../../utils/dates';
 import { isAdminAuthorized } from '../../lib/auth';
 import { getClientIp, rateLimit } from '../../lib/ratelimit';
+import { getMunicipality, municipalityIndexKey } from '../../lib/municipalities';
 
 export async function POST(request: Request) {
   // Zapis harmonogramu tylko dla administratora (nagłówek x-admin-token == ADMIN_TOKEN)
@@ -16,11 +17,12 @@ export async function POST(request: Request) {
   }
 
   try {
-    const { locations, postalCode, dates, category } = await request.json() as {
+    const { locations, postalCode, dates, category, municipality } = await request.json() as {
       locations: string[];
       postalCode: string;
       dates: string[];
       category: string;
+      municipality?: string;
     };
 
     // Walidacja danych wejściowych
@@ -44,6 +46,10 @@ export async function POST(request: Request) {
         { error: `Nieprawidłowa kategoria. Dostępne: ${wasteCategories.join(', ')}` },
         { status: 400 }
       );
+    }
+
+    if (municipality !== undefined && (!municipality || !getMunicipality(municipality))) {
+      return NextResponse.json({ error: 'Nieprawidłowa gmina' }, { status: 400 });
     }
 
     if (locations.length > 50 || dates.length === 0 || dates.length > 400) {
@@ -76,6 +82,9 @@ export async function POST(request: Request) {
 
       await redis.del(scheduleKey); // Wyczyść stare dane (opcjonalne)
       await redis.sadd(scheduleKey, ...cleanDates as [string, ...string[]]);
+      if (municipality) {
+        await redis.sadd(municipalityIndexKey(municipality, postalCode), normalizedLocation);
+      }
       const savedDates = await redis.smembers(scheduleKey);
       console.log(`Zapisano harmonogram dla ${normalizedLocation} (${postalCode}, ${category}):`, savedDates);
     }

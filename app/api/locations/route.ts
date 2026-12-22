@@ -1,9 +1,11 @@
 import { NextResponse } from 'next/server';
 import redis from '../../lib/redis';
+import { getMunicipality, getMunicipalitySeedLocationNames, isMunicipalitySlug, locationMatchesSeed } from '../../lib/municipalities';
 
 export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);
   const postalCode = searchParams.get('postalCode');
+  const municipality = searchParams.get('municipality');
 
   if (!postalCode || !validatePostalCode(postalCode)) {
     return NextResponse.json({ error: 'Nieprawidłowy kod pocztowy' }, { status: 400 });
@@ -26,7 +28,26 @@ export async function GET(request: Request) {
       }
     });
 
-    const locations = Array.from(locationsSet);
+    let allowedForMunicipality = true;
+    if (municipality && isMunicipalitySlug(municipality)) {
+      const allKeys = await redis.keys('schedule:*:*:*');
+      const seedPostalCodes = new Set(
+        allKeys
+          .map((key) => {
+            const parts = key.split(':');
+            return { location: parts[1], postalCode: parts[2] };
+          })
+          .filter(({ location, postalCode: code }) => code && getMunicipalitySeedLocationNames(municipality).some((seed) => locationMatchesSeed(location, seed)))
+          .map(({ postalCode: code }) => code),
+      );
+      const configuredPostalCodes = new Set(getMunicipality(municipality)?.postalCodes ?? []);
+      const indexedPostalCodes = new Set((await redis.keys(`municipality-index:${municipality}:*`)).map((key) => key.split(':').at(-1)).filter((code): code is string => Boolean(code)));
+      allowedForMunicipality = indexedPostalCodes.has(postalCode) || seedPostalCodes.has(postalCode) || configuredPostalCodes.has(postalCode);
+    }
+
+    const locations = Array.from(locationsSet)
+      .filter(() => !municipality || !isMunicipalitySlug(municipality) || allowedForMunicipality)
+      .sort((a, b) => a.localeCompare(b, 'pl'));
 
     return NextResponse.json({ locations });
   } catch (error) {

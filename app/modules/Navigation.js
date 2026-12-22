@@ -21,7 +21,6 @@ const CloseIcon = () => (
 
 export default function Navigation() {
   const [isOpen, setIsOpen] = useState(false);
-  const [isMounted, setIsMounted] = useState(false);
   const [isScrolled, setIsScrolled] = useState(false);
   const pathname = usePathname();
 
@@ -39,7 +38,6 @@ export default function Navigation() {
   };
 
   useEffect(() => {
-    setIsMounted(true);
     const handleScroll = () => {
       if (window.scrollY > 40) {
         setIsScrolled(true);
@@ -55,8 +53,6 @@ export default function Navigation() {
   useEffect(() => {
     setIsOpen(false);
   }, [pathname]);
-
-  if (!isMounted) return null;
 
   const activeItemId = getActiveItem();
 

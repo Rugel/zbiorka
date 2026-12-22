@@ -17,6 +17,9 @@ export default function SubscribeForm() {
     const [postalCodes, setPostalCodes] = useState<PostalCodeOption[]>([]);
     const [status, setStatus] = useState<string | null>(null);
     const [suggestions, setSuggestions] = useState<string[]>([]); // Lista sugestii miejscowości/ulic
+    const [municipality, setMunicipality] = useState<string>('');
+
+    const municipalityLabel = municipality === 'gorno' ? 'gminy Górno' : municipality === 'lagow' ? 'gminy Łagów' : '';
 
     // Pobieranie sugestii na podstawie kodu pocztowego
     const fetchSuggestions = async (code: string) => {
@@ -26,7 +29,8 @@ export default function SubscribeForm() {
         }
 
         try {
-            const res = await fetch(`/api/locations?postalCode=${encodeURIComponent(code)}`);
+            const municipalityQuery = municipality ? `&municipality=${encodeURIComponent(municipality)}` : '';
+            const res = await fetch(`/api/locations?postalCode=${encodeURIComponent(code)}${municipalityQuery}`);
             const data = await res.json();
 
             if (!res.ok) {
@@ -163,7 +167,10 @@ export default function SubscribeForm() {
 
     // Efekt do pobierania sugestii przy zmianie kodu pocztowego
     useEffect(() => {
-        fetch('/api/postal-codes')
+        const municipalityFromUrl = new URLSearchParams(window.location.search).get('municipality') || '';
+        setMunicipality(municipalityFromUrl);
+        const municipalityQuery = municipalityFromUrl ? `?municipality=${encodeURIComponent(municipalityFromUrl)}` : '';
+        fetch(`/api/postal-codes${municipalityQuery}`)
             .then((response) => response.ok ? response.json() : { postalCodes: [] })
             .then((data) => setPostalCodes(data.postalCodes || []))
             .catch(() => setPostalCodes([]));
@@ -173,7 +180,7 @@ export default function SubscribeForm() {
         } else {
             setSuggestions([]);
         }
-    }, [postalCode]);
+    }, [postalCode, municipality]);
 
     return (
         <main>
@@ -206,7 +213,7 @@ export default function SubscribeForm() {
 
             <h3 className="title">Zasubskrybuj i zapomnij</h3>
             <p className="description">
-                Wypełnij poniższe pola, aby aktywować powiadomienia. Po wysłaniu formularza otrzymasz wiadomość z linkiem do potwierdzenia subskrypcji.
+                Wypełnij poniższe pola, aby aktywować powiadomienia{municipalityLabel ? ` dla ${municipalityLabel}` : ''}. Po wysłaniu formularza otrzymasz wiadomość z linkiem do potwierdzenia subskrypcji.
             </p>
 
             <form onSubmit={handleSubscribe} className="form">

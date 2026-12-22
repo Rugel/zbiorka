@@ -1,0 +1,45 @@
+import type { Metadata } from 'next';
+import { notFound } from 'next/navigation';
+import Link from 'next/link';
+import Breadcrumbs from '../../../modules/Breadcrumbs';
+import { getMunicipality, municipalities, slugifyLocation } from '../../../lib/municipalities';
+
+type PageProps = { params: Promise<{ slug: string; location: string }> };
+
+export function generateStaticParams() {
+  return municipalities.flatMap((municipality) => municipality.locationNames.map((location) => ({ slug: municipality.slug, location: slugifyLocation(location) })));
+}
+
+export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
+  const { slug, location: locationSlug } = await params;
+  const municipality = getMunicipality(slug);
+  const location = municipality?.locationNames.find((name) => slugifyLocation(name) === locationSlug);
+  if (!municipality || !location) return {};
+  return {
+    title: `Harmonogram wywozu śmieci ${location} 2026 | Gmina ${municipality.name}`,
+    description: `Sprawdź harmonogram odbioru odpadów w miejscowości ${location}, gmina ${municipality.name}. Włącz bezpłatne przypomnienia e-mail.`,
+    alternates: { canonical: `/gminy/${slug}/${locationSlug}` },
+  };
+}
+
+export default async function LocationPage({ params }: PageProps) {
+  const { slug, location: locationSlug } = await params;
+  const municipality = getMunicipality(slug);
+  const location = municipality?.locationNames.find((name) => slugifyLocation(name) === locationSlug);
+  if (!municipality || !location) notFound();
+
+  return (
+    <>
+      <Breadcrumbs items={[{ name: 'Home', item: '/' }, { name: `Gmina ${municipality.name}`, item: `/gminy/${slug}` }, { name: location, item: `/gminy/${slug}/${locationSlug}` }]} />
+      <main className="container">
+        <h1>Harmonogram wywozu śmieci w {location}</h1>
+        <p>{location} znajduje się w gminie {municipality.name} ({municipality.county}). Kod pocztowy może być inny niż w pozostałej części gminy — wybierz właściwy kod, aby otrzymać odpowiedni harmonogram.</p>
+        <p>Możesz otrzymywać bezpłatne powiadomienia e-mail o terminach odbioru odpadów lub dodać harmonogram do kalendarza.</p>
+        <div style={{ display: 'flex', gap: '1rem', flexWrap: 'wrap' }}>
+          <Link className="button" href={`/subscribe?municipality=${encodeURIComponent(location)}`}>Włącz powiadomienia</Link>
+          <Link className="button" href={`/calendar?municipality=${encodeURIComponent(location)}`}>Dodaj do kalendarza</Link>
+        </div>
+      </main>
+    </>
+  );
+}

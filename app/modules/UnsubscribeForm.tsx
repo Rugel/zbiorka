@@ -16,6 +16,7 @@ export default function UnsubscribeForm() {
     const [postalCodes, setPostalCodes] = useState<PostalCodeOption[]>([]);
     const [status, setStatus] = useState<string | null>(null);
     const [suggestions, setSuggestions] = useState<string[]>([]); // Lista sugestii miejscowości/ulic
+    const [municipality, setMunicipality] = useState<string>('');
 
     // Pobieranie sugestii na podstawie kodu pocztowego
     const fetchSuggestions = async (code: string) => {
@@ -25,7 +26,8 @@ export default function UnsubscribeForm() {
         }
 
         try {
-            const res = await fetch(`/api/locations?postalCode=${encodeURIComponent(code)}`);
+            const municipalityQuery = municipality ? `&municipality=${encodeURIComponent(municipality)}` : '';
+            const res = await fetch(`/api/locations?postalCode=${encodeURIComponent(code)}${municipalityQuery}`);
             const data = await res.json();
 
             if (!res.ok) {
@@ -93,7 +95,10 @@ export default function UnsubscribeForm() {
 
     // Efekt do pobierania sugestii przy zmianie kodu pocztowego
     useEffect(() => {
-        fetch('/api/postal-codes')
+        const municipalityFromUrl = new URLSearchParams(window.location.search).get('municipality') || '';
+        setMunicipality(municipalityFromUrl);
+        const municipalityQuery = municipalityFromUrl ? `?municipality=${encodeURIComponent(municipalityFromUrl)}` : '';
+        fetch(`/api/postal-codes${municipalityQuery}`)
             .then((response) => response.ok ? response.json() : { postalCodes: [] })
             .then((data) => setPostalCodes(data.postalCodes || []))
             .catch(() => setPostalCodes([]));
@@ -103,7 +108,7 @@ export default function UnsubscribeForm() {
         } else {
             setSuggestions([]);
         }
-    }, [postalCode]);
+    }, [postalCode, municipality]);
 
     return (
         <main>
