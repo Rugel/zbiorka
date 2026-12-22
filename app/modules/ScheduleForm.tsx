@@ -3,12 +3,18 @@
 import React, { useEffect, useState } from 'react';
 import Swal from 'sweetalert2';
 import { wasteCategoryOptions } from '../../utils/wasteCategories';
+import { formatPostalCode } from '../../utils/postalCode';
+
+type PostalCodeOption = {
+    postalCode: string;
+    locations: string[];
+};
 
 export default function ScheduleForm() {
     const adminTokenStorageKey = 'trashalert-admin-token';
     const [locations, setLocations] = useState<string>('');
     const [postalCode, setPostalCode] = useState<string>('');
-    const [postalCodes, setPostalCodes] = useState<string[]>([]);
+    const [postalCodes, setPostalCodes] = useState<PostalCodeOption[]>([]);
     const [dates, setDates] = useState<string>('');
     const [category, setCategory] = useState<string>('');
     const [adminToken, setAdminToken] = useState<string>('');
@@ -143,13 +149,19 @@ export default function ScheduleForm() {
                         name="postalCode"
                         placeholder="Kod pocztowy (np. 26-038)"
                         value={postalCode}
-                        onChange={(e) => setPostalCode(e.target.value)}
+                        onChange={(e) => setPostalCode(formatPostalCode(e.target.value))}
                         className="input"
                         list="schedule-postal-codes"
+                        inputMode="numeric"
+                        maxLength={6}
                         required
                     />
                     <datalist id="schedule-postal-codes">
-                        {postalCodes.map((code) => <option key={code} value={code} />)}
+                        {postalCodes.map((option) => (
+                            <option key={option.postalCode} value={option.postalCode} label={option.locations.join(', ')}>
+                                {option.locations.join(', ')}
+                            </option>
+                        ))}
                     </datalist>
                 </div>
                 <div className="form-group">

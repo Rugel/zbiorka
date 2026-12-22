@@ -2,12 +2,18 @@
 
 import React, { useState, useEffect } from 'react';
 import Swal from 'sweetalert2';
+import { formatPostalCode } from '../../utils/postalCode';
+
+type PostalCodeOption = {
+    postalCode: string;
+    locations: string[];
+};
 
 export default function UnsubscribeForm() {
     const [email, setEmail] = useState<string>('');
     const [location, setLocation] = useState<string>('');
     const [postalCode, setPostalCode] = useState<string>('');
-    const [postalCodes, setPostalCodes] = useState<string[]>([]);
+    const [postalCodes, setPostalCodes] = useState<PostalCodeOption[]>([]);
     const [status, setStatus] = useState<string | null>(null);
     const [suggestions, setSuggestions] = useState<string[]>([]); // Lista sugestii miejscowości/ulic
 
@@ -133,13 +139,19 @@ export default function UnsubscribeForm() {
                         name="postalCode"
                         placeholder='np. 26-038'
                         value={postalCode}
-                        onChange={(e) => setPostalCode(e.target.value)}
+                        onChange={(e) => setPostalCode(formatPostalCode(e.target.value))}
                         className="input"
                         list="unsubscribe-postal-codes"
+                        inputMode="numeric"
+                        maxLength={6}
                         required
                     />
                     <datalist id="unsubscribe-postal-codes">
-                        {postalCodes.map((code) => <option key={code} value={code} />)}
+                        {postalCodes.map((option) => (
+                            <option key={option.postalCode} value={option.postalCode} label={option.locations.join(', ')}>
+                                {option.locations.join(', ')}
+                            </option>
+                        ))}
                     </datalist>
                 </div>
 

@@ -2,6 +2,7 @@
 
 import React, { useEffect, useMemo, useState } from 'react';
 import { wasteCategoryOptions } from '../../utils/wasteCategories';
+import { formatPostalCode } from '../../utils/postalCode';
 
 type CalendarEvent = {
     date: string;
@@ -12,6 +13,11 @@ type CalendarEvent = {
 type GroupedCalendarEvent = {
     date: string;
     labels: string[];
+};
+
+type PostalCodeOption = {
+    postalCode: string;
+    locations: string[];
 };
 
 const postalCodePattern = /^\d{2}-\d{3}$/;
@@ -138,7 +144,7 @@ function downloadIcs(events: GroupedCalendarEvent[], location: string, postalCod
 
 export default function CalendarForm() {
     const [postalCode, setPostalCode] = useState('');
-    const [postalCodes, setPostalCodes] = useState<string[]>([]);
+    const [postalCodes, setPostalCodes] = useState<PostalCodeOption[]>([]);
     const [location, setLocation] = useState('');
     const [morningTime, setMorningTime] = useState('06:00');
     const [previousDayTime, setPreviousDayTime] = useState('19:00');
@@ -234,9 +240,13 @@ export default function CalendarForm() {
             <form onSubmit={loadSchedule} className="form">
                 <div className="form-group">
                     <label htmlFor="calendar-postal-code" className="label">Kod pocztowy</label>
-                    <input id="calendar-postal-code" className="input" list="calendar-postal-codes" value={postalCode} onChange={(event) => setPostalCode(event.target.value)} placeholder="np. 26-038" required />
+                    <input id="calendar-postal-code" className="input" list="calendar-postal-codes" value={postalCode} onChange={(event) => setPostalCode(formatPostalCode(event.target.value))} placeholder="np. 26-038" inputMode="numeric" maxLength={6} required />
                     <datalist id="calendar-postal-codes">
-                        {postalCodes.map((code) => <option key={code} value={code} />)}
+                        {postalCodes.map((option) => (
+                            <option key={option.postalCode} value={option.postalCode} label={option.locations.join(', ')}>
+                                {option.locations.join(', ')}
+                            </option>
+                        ))}
                     </datalist>
                 </div>
                 <div className="form-group">
