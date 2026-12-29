@@ -8,6 +8,7 @@ export const wasteCategories = [
     'bulky',
     'electronics',
     'ash',
+    'textiles',
   ];
   
   export const wasteCategoryOptions = [
@@ -19,6 +20,7 @@ export const wasteCategories = [
     { value: 'bulky', label: '🪑odpady wielkogabarytowe' },
     { value: 'electronics', label: '📻zużyty sprzęt elektryczny i elektroniczny' },
     { value: 'ash', label: '🚬popiół' },
+    { value: 'textiles', label: '👕 tekstylia' },
   ];
   
   export const categoryLabels: { [key: string]: string } = {
@@ -30,4 +32,5 @@ export const wasteCategories = [
     bulky: '🪑 odpady wielkogabarytowe',
     electronics: '📻 zużyty sprzęt elektryczny i elektroniczny',
     ash: '🚬 popiół',
+    textiles: '👕 tekstylia',
   };
