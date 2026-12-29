@@ -6,6 +6,7 @@ import { categoryLabels, wasteCategories } from '../../../utils/wasteCategories'
 import { escapeHtml } from '../../../utils/escapeHtml';
 import { isValidIsoDate, todayInWarsaw } from '../../../utils/dates';
 import { isBearerAuthorized } from '../../lib/auth';
+import { cleanupExpiredSchedule, cleanupExpiredSchedules } from '../../lib/scheduleCleanup';
 
 const unauthorized = () => NextResponse.json({ error: 'Brak autoryzacji' }, { status: 401 });
 
@@ -69,7 +70,7 @@ async function handleNotify(request: Request | null) {
       const scheduleKey = `schedule:${normalizedLocation}:${postalCode}:${category}`;
       const subscriptionKey = `subscriptions:${normalizedLocation}:${postalCode}`;
 
-      const dates = await redis.smembers(scheduleKey);
+      const dates = await cleanupExpiredSchedule(scheduleKey, today);
       const subscribers = await redis.smembers(subscriptionKey);
 
       console.log(`[POST] Klucz harmonogramu: ${scheduleKey}, Daty: ${dates}, Subskrybenci: ${subscribers}`);
@@ -122,6 +123,10 @@ async function handleNotify(request: Request | null) {
     }
 
     // Jeśli brak danych (GET od cron), obsłuż wszystkie subskrypcje
+    const removedDates = await cleanupExpiredSchedules(today);
+    if (removedDates > 0) {
+      console.log(`Usunięto ${removedDates} nieaktualnych terminów odbioru z Redis`);
+    }
     const subscriptionKeys = await redis.keys('subscriptions:*:*');
     if (subscriptionKeys.length === 0) {
       console.log('Brak subskrybentów w bazie');
@@ -138,7 +143,7 @@ async function handleNotify(request: Request | null) {
 
       for (const cat of wasteCategories) {
         const scheduleKey = `schedule:${loc}:${pCode}:${cat}`;
-        const dates = await redis.smembers(scheduleKey);
+        const dates = await cleanupExpiredSchedule(scheduleKey, today);
 
         console.log(`[GET] Klucz harmonogramu: ${scheduleKey}, Daty: ${dates}`);
 

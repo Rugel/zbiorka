@@ -46,6 +46,15 @@ export const municipalities: Municipality[] = [
     seedLocationNames: ['Bieliny'],
     postalCodes: [],
   },
+  {
+    slug: 'iwaniska',
+    name: 'Iwaniska',
+    county: 'powiat opatowski',
+    description: 'Sprawdź harmonogram odbioru odpadów w gminie Iwaniska i włącz bezpłatne przypomnienia e-mail.',
+    locationNames: ['Iwaniska'],
+    seedLocationNames: ['Iwaniska'],
+    postalCodes: [],
+  },
 ];
 
 export function slugifyLocation(value: string) {

@@ -2,10 +2,11 @@ import { NextResponse } from 'next/server';
 import redis from '../../lib/redis';
 import { normalizeLocation } from '../../../utils/normalizeLocation'; // Import funkcji normalizeLocation
 import { wasteCategories } from '../../../utils/wasteCategories';
-import { isValidIsoDate } from '../../../utils/dates';
+import { isValidIsoDate, todayInWarsaw } from '../../../utils/dates';
 import { isAdminAuthorized } from '../../lib/auth';
 import { getClientIp, rateLimit } from '../../lib/ratelimit';
 import { getMunicipality, municipalityIndexKey } from '../../lib/municipalities';
+import { cleanupExpiredSchedule } from '../../lib/scheduleCleanup';
 
 export async function POST(request: Request) {
   // Zapis harmonogramu tylko dla administratora (nagłówek x-admin-token == ADMIN_TOKEN)
@@ -69,6 +70,14 @@ export async function POST(request: Request) {
     }
 
     console.log('cleanDates przed zapisem:', cleanDates);
+    const today = todayInWarsaw();
+    const activeDates = cleanDates.filter((date) => date >= today);
+    const currentYear = Number(today.slice(0, 4));
+    const futureScheduleYear = activeDates
+      .map((date) => Number(date.slice(0, 4)))
+      .filter((year) => year > currentYear)
+      .sort((a, b) => a - b)[0];
+    const includesCurrentYear = activeDates.some((date) => Number(date.slice(0, 4)) === currentYear);
 
     // Zapis harmonogramu dla każdej miejscowości
     for (const location of locations) {
@@ -79,9 +88,21 @@ export async function POST(request: Request) {
       const normalizedLocation = normalizeLocation(location);
 
       const scheduleKey = `schedule:${normalizedLocation}:${postalCode}:${category}`;
+      const existingDates = await cleanupExpiredSchedule(scheduleKey, today);
+      const datesToPreserve = includesCurrentYear
+        ? existingDates.filter((date) => Number(date.slice(0, 4)) > currentYear)
+        : futureScheduleYear
+          ? existingDates.filter((date) => Number(date.slice(0, 4)) === futureScheduleYear - 1)
+          : [];
+      const datesToSave = Array.from(new Set([...datesToPreserve, ...activeDates])).sort();
 
-      await redis.del(scheduleKey); // Wyczyść stare dane (opcjonalne)
-      await redis.sadd(scheduleKey, ...cleanDates as [string, ...string[]]);
+      // Przy zapisie harmonogramu na bieżący rok zachowaj już wprowadzone
+      // harmonogramy z późniejszych lat. Przy zapisie wyłącznie przyszłego
+      // roku zachowaj tylko terminy z roku bezpośrednio go poprzedzającego.
+      await redis.del(scheduleKey);
+      if (datesToSave.length > 0) {
+        await redis.sadd(scheduleKey, ...datesToSave as [string, ...string[]]);
+      }
       if (municipality) {
         await redis.sadd(municipalityIndexKey(municipality, postalCode), normalizedLocation);
       }
@@ -118,7 +139,7 @@ export async function GET(request: Request) {
   const scheduleKey = category
     ? `schedule:${normalizedLocation}:${postalCode}:${category}`
     : `schedule:${normalizedLocation}:${postalCode}`;
-  const dates = await redis.smembers(scheduleKey);
+  const dates = await cleanupExpiredSchedule(scheduleKey);
 
   console.log('Odczytane daty z GET:', dates);
   return NextResponse.json({ location: normalizedLocation, postalCode, category, dates });
