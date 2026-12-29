@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import redis from '../../lib/redis';
 import { getMunicipality, getMunicipalitySeedLocationNames, isMunicipalitySlug, locationMatchesSeed } from '../../lib/municipalities';
+import { getPrimaryPostalLocationFromSource } from '../../lib/postalLocations';
 
 export async function GET(request: Request) {
   const municipality = new URL(request.url).searchParams.get('municipality');
@@ -39,12 +40,17 @@ export async function GET(request: Request) {
       }
     });
 
-    const postalCodeOptions = Array.from(postalCodes.entries())
-      .sort(([postalCodeA], [postalCodeB]) => postalCodeA.localeCompare(postalCodeB))
-      .map(([postalCode, locations]) => ({
-        postalCode,
-        locations: Array.from(locations).sort(),
-      }));
+    const postalCodeOptions = await Promise.all(
+      Array.from(postalCodes.entries())
+        .sort(([postalCodeA], [postalCodeB]) => postalCodeA.localeCompare(postalCodeB))
+        .map(async ([postalCode, locations]) => ({
+          postalCode,
+          // Kod pocztowy może obejmować wiele miejscowości i ulic, ale w
+          // podpowiedzi kodu pokazujemy miejscowość główną ustaloną automatycznie
+          // na podstawie publicznej bazy przypisań kodów pocztowych.
+          locations: [await getPrimaryPostalLocationFromSource(postalCode, Array.from(locations))],
+        })),
+    );
 
     return NextResponse.json({ postalCodes: postalCodeOptions });
   } catch (error) {
