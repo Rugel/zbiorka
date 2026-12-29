@@ -65,10 +65,14 @@ export default async function MunicipalityPage({ params }: PageProps) {
           <Link className="button" href="/calendar">Dodaj terminy do kalendarza</Link>
         </div>
         <h2>Najczęstsze pytania</h2>
-        <h3>Czy Cedzyna należy do gminy Górno?</h3>
-        <p>{municipality.slug === 'gorno' ? 'Tak. Cedzyna jest miejscowością w gminie Górno. Może mieć inny kod pocztowy niż pozostałe miejscowości gminy, ale nadal jest przypisana do tej samej gminy.' : `Tak, strona dotyczy gminy ${municipality.name}.`}</p>
         <h3>Czy usługa TrashAlert jest bezpłatna?</h3>
         <p>Tak. Powiadomienia e-mail o terminach odbioru odpadów są bezpłatne.</p>
+        <h3>Jak włączyć powiadomienia o terminach odbioru?</h3>
+        <p>Przejdź do formularza subskrypcji, podaj adres e-mail, kod pocztowy oraz wybierz swoją miejscowość lub ulicę. Po potwierdzeniu adresu e-mail będziesz otrzymywać przypomnienia o odbiorze odpadów.</p>
+        <h3>Jakie rodzaje odpadów obejmuje harmonogram?</h3>
+        <p>Harmonogram może obejmować odpady zmieszane, plastik, szkło, papier, bioodpady oraz odpady wielkogabarytowe — zależnie od lokalizacji.</p>
+        <h3>Czy mogę dodać terminy odbioru do kalendarza?</h3>
+        <p>Tak. Terminy możesz dodać do Google Calendar lub Microsoft Outlook i ustawić własne przypomnienia.</p>
       </main>
     </>
   );

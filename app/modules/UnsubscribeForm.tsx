@@ -18,30 +18,6 @@ export default function UnsubscribeForm() {
     const [suggestions, setSuggestions] = useState<string[]>([]); // Lista sugestii miejscowości/ulic
     const [municipality, setMunicipality] = useState<string>('');
 
-    // Pobieranie sugestii na podstawie kodu pocztowego
-    const fetchSuggestions = async (code: string) => {
-        if (!code) {
-            setSuggestions([]);
-            return;
-        }
-
-        try {
-            const municipalityQuery = municipality ? `&municipality=${encodeURIComponent(municipality)}` : '';
-            const res = await fetch(`/api/locations?postalCode=${encodeURIComponent(code)}${municipalityQuery}`);
-            const data = await res.json();
-
-            if (!res.ok) {
-                setSuggestions([]);
-                return;
-            }
-
-            setSuggestions(data.locations || []);
-        } catch (error) {
-            setSuggestions([]);
-            console.error('Błąd podczas pobierania sugestii:', error);
-        }
-    };
-
     const handleUnsubscribe = async (e: React.MouseEvent<HTMLButtonElement>) => {
         e.preventDefault();
 
@@ -104,7 +80,25 @@ export default function UnsubscribeForm() {
             .catch(() => setPostalCodes([]));
 
         if (postalCode) {
-            fetchSuggestions(postalCode);
+            const fetchSuggestions = async () => {
+                try {
+                    const municipalityQuery = municipality ? `&municipality=${encodeURIComponent(municipality)}` : '';
+                    const res = await fetch(`/api/locations?postalCode=${encodeURIComponent(postalCode)}${municipalityQuery}`);
+                    const data = await res.json();
+
+                    if (!res.ok) {
+                        setSuggestions([]);
+                        return;
+                    }
+
+                    setSuggestions(data.locations || []);
+                } catch (error) {
+                    setSuggestions([]);
+                    console.error('Błąd podczas pobierania sugestii:', error);
+                }
+            };
+
+            fetchSuggestions();
         } else {
             setSuggestions([]);
         }

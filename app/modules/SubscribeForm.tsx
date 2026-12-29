@@ -21,30 +21,6 @@ export default function SubscribeForm() {
 
     const municipalityLabel = municipality === 'gorno' ? 'gminy Górno' : municipality === 'lagow' ? 'gminy Łagów' : '';
 
-    // Pobieranie sugestii na podstawie kodu pocztowego
-    const fetchSuggestions = async (code: string) => {
-        if (!code || !validatePostalCode(code)) {
-            setSuggestions([]);
-            return;
-        }
-
-        try {
-            const municipalityQuery = municipality ? `&municipality=${encodeURIComponent(municipality)}` : '';
-            const res = await fetch(`/api/locations?postalCode=${encodeURIComponent(code)}${municipalityQuery}`);
-            const data = await res.json();
-
-            if (!res.ok) {
-                setSuggestions([]);
-                return;
-            }
-
-            setSuggestions(data.locations || []);
-        } catch (error) {
-            setSuggestions([]);
-            console.error('Błąd podczas pobierania sugestii:', error);
-        }
-    };
-
     const validatePostalCode = (code: string) => {
         const postalCodeRegex = /^\d{2}-\d{3}$/;
         return postalCodeRegex.test(code);
@@ -176,7 +152,30 @@ export default function SubscribeForm() {
             .catch(() => setPostalCodes([]));
 
         if (postalCode) {
-            fetchSuggestions(postalCode);
+            const fetchSuggestions = async () => {
+                if (!validatePostalCode(postalCode)) {
+                    setSuggestions([]);
+                    return;
+                }
+
+                try {
+                    const municipalityQuery = municipality ? `&municipality=${encodeURIComponent(municipality)}` : '';
+                    const res = await fetch(`/api/locations?postalCode=${encodeURIComponent(postalCode)}${municipalityQuery}`);
+                    const data = await res.json();
+
+                    if (!res.ok) {
+                        setSuggestions([]);
+                        return;
+                    }
+
+                    setSuggestions(data.locations || []);
+                } catch (error) {
+                    setSuggestions([]);
+                    console.error('Błąd podczas pobierania sugestii:', error);
+                }
+            };
+
+            fetchSuggestions();
         } else {
             setSuggestions([]);
         }
@@ -184,33 +183,6 @@ export default function SubscribeForm() {
 
     return (
         <main>
-            <div className="test-section">
-                <h4>🧪 Testowanie powiadomień</h4>
-                <p className="description">
-                    Chcesz mieć pewność, że wszystko działa? Wpisz e-mail poniżej i wyślij wiadomość testową.
-                </p>
-                <form onSubmit={handleTestEmail} className="form-test">
-                    <div className="form-group">
-                        <input
-                            type="email"
-                            placeholder="Adres e-mail do testu"
-                            value={testEmailAddress}
-                            onChange={(e) => setTestEmailAddress(e.target.value)}
-                            className="input"
-                            required
-                        />
-                    </div>
-                    <button type="submit" className="button secondary">
-                        Wyślij e-mail testowy
-                    </button>
-                </form>
-                <p className="spam-notice">
-                    <strong>WAŻNE:</strong> Jeśli e-mail nie dotrze w ciągu kilku minut, sprawdź folder <b>SPAM</b>. Pamiętaj, aby oznaczyć wiadomość jako „To nie jest spam”, aby kolejne powiadomienia trafiały bezpośrednio do Twojej skrzynki odbiorczej.
-                </p>
-            </div>
-
-            <hr className="divider" />
-
             <h3 className="title">Zasubskrybuj i zapomnij</h3>
             <p className="description">
                 Wypełnij poniższe pola, aby aktywować powiadomienia{municipalityLabel ? ` dla ${municipalityLabel}` : ''}. Po wysłaniu formularza otrzymasz wiadomość z linkiem do potwierdzenia subskrypcji.
@@ -289,13 +261,40 @@ export default function SubscribeForm() {
 
             {status && <p className="status">{status}</p>}
 
+            <hr className="divider" />
+
+            <div className="test-section">
+                <h4>🧪 Testowanie powiadomień</h4>
+                <p className="description">
+                    Chcesz mieć pewność, że wszystko działa? Wpisz e-mail poniżej i wyślij wiadomość testową.
+                </p>
+                <form onSubmit={handleTestEmail} className="form-test">
+                    <div className="form-group">
+                        <input
+                            type="email"
+                            placeholder="Adres e-mail do testu"
+                            value={testEmailAddress}
+                            onChange={(e) => setTestEmailAddress(e.target.value)}
+                            className="input"
+                            required
+                        />
+                    </div>
+                    <button type="submit" className="button secondary">
+                        Wyślij e-mail testowy
+                    </button>
+                </form>
+                <p className="spam-notice">
+                    <strong>WAŻNE:</strong> Jeśli e-mail nie dotrze w ciągu kilku minut, sprawdź folder <b>SPAM</b>. Pamiętaj, aby oznaczyć wiadomość jako „To nie jest spam”, aby kolejne powiadomienia trafiały bezpośrednio do Twojej skrzynki odbiorczej.
+                </p>
+            </div>
+
             <style jsx>{`
                 .test-section {
                     background: var(--bg-card);
                     padding: 1.5rem;
                     border-radius: 8px;
                     border: 1px solid var(--border);
-                    margin-bottom: 2rem;
+                    margin-top: 2rem;
                 }
                 .test-section h4 {
                     margin-top: 0;
