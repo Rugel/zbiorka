@@ -18,8 +18,70 @@ export default function SubscribeForm() {
     const [status, setStatus] = useState<string | null>(null);
     const [suggestions, setSuggestions] = useState<string[]>([]); // Lista sugestii miejscowości/ulic
     const [municipality, setMunicipality] = useState<string>('');
+    const [pushAvailable, setPushAvailable] = useState(false);
+    const [pushEnabled, setPushEnabled] = useState(false);
+    const [pushBusy, setPushBusy] = useState(false);
 
     const municipalityLabel = municipality === 'gorno' ? 'gminy Górno' : municipality === 'lagow' ? 'gminy Łagów' : '';
+
+    const base64ToUint8Array = (base64: string) => {
+        const padding = '='.repeat((4 - base64.length % 4) % 4);
+        const base64Data = (base64 + padding).replace(/-/g, '+').replace(/_/g, '/');
+        const rawData = window.atob(base64Data);
+        return Uint8Array.from([...rawData].map((char) => char.charCodeAt(0)));
+    };
+
+    const enablePush = async () => {
+        if (!location || !postalCode || !('serviceWorker' in navigator) || !('PushManager' in window)) {
+            Swal.fire({ icon: 'warning', title: 'Wybierz lokalizację', text: 'Najpierw wybierz kod pocztowy i miejscowość.' });
+            return;
+        }
+        setPushBusy(true);
+        try {
+            const configResponse = await fetch('/api/push-subscribe');
+            const config = await configResponse.json();
+            if (!config.enabled || !config.publicKey) throw new Error('Powiadomienia przeglądarkowe nie są jeszcze skonfigurowane.');
+            const permission = await Notification.requestPermission();
+            if (permission !== 'granted') throw new Error('Zgoda na powiadomienia nie została udzielona.');
+            const registration = await navigator.serviceWorker.register('/sw.js');
+            const subscription = await registration.pushManager.subscribe({
+                userVisibleOnly: true,
+                applicationServerKey: base64ToUint8Array(config.publicKey),
+            });
+            const response = await fetch('/api/push-subscribe', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ location, postalCode, subscription: subscription.toJSON() }),
+            });
+            const data = await response.json();
+            if (!response.ok) throw new Error(data.error || 'Nie udało się włączyć powiadomień.');
+            setPushEnabled(true);
+            Swal.fire({ icon: 'success', title: 'Gotowe!', text: data.message });
+        } catch (error) {
+            Swal.fire({ icon: 'error', title: 'Nie udało się włączyć powiadomień', text: error instanceof Error ? error.message : 'Spróbuj ponownie.' });
+        } finally {
+            setPushBusy(false);
+        }
+    };
+
+    const disablePush = async () => {
+        setPushBusy(true);
+        try {
+            const registration = await navigator.serviceWorker.getRegistration('/');
+            const subscription = await registration?.pushManager.getSubscription();
+            if (subscription) {
+                await fetch('/api/push-subscribe', {
+                    method: 'DELETE',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ location, postalCode, endpoint: subscription.endpoint }),
+                });
+                await subscription.unsubscribe();
+            }
+            setPushEnabled(false);
+        } finally {
+            setPushBusy(false);
+        }
+    };
 
     const validatePostalCode = (code: string) => {
         const postalCodeRegex = /^\d{2}-\d{3}$/;
@@ -151,6 +213,11 @@ export default function SubscribeForm() {
             .then((data) => setPostalCodes(data.postalCodes || []))
             .catch(() => setPostalCodes([]));
 
+        fetch('/api/push-subscribe')
+            .then((response) => response.json())
+            .then((data) => setPushAvailable(Boolean(data.enabled && data.publicKey)))
+            .catch(() => setPushAvailable(false));
+
         if (postalCode) {
             const fetchSuggestions = async () => {
                 if (!validatePostalCode(postalCode)) {
@@ -259,6 +326,16 @@ export default function SubscribeForm() {
                 </button>
             </form>
 
+            {pushAvailable && (
+                <section className="push-section" aria-live="polite">
+                    <h4>🔔 Powiadomienia w przeglądarce</h4>
+                    <p className="description">Otrzymuj przypomnienia na tym urządzeniu — niezależnie od poczty e-mail.</p>
+                    <button type="button" className="button" onClick={pushEnabled ? disablePush : enablePush} disabled={pushBusy || !location || !postalCode}>
+                        {pushBusy ? 'Przetwarzanie…' : pushEnabled ? 'Wyłącz powiadomienia przeglądarkowe' : 'Włącz powiadomienia przeglądarkowe'}
+                    </button>
+                </section>
+            )}
+
             {status && <p className="status">{status}</p>}
 
             <hr className="divider" />
@@ -295,6 +372,13 @@ export default function SubscribeForm() {
                     border-radius: 8px;
                     border: 1px solid var(--border);
                     margin-top: 2rem;
+                }
+                .push-section {
+                    margin-top: 1.5rem;
+                    padding: 1.5rem;
+                    border-radius: 8px;
+                    border: 1px solid var(--border);
+                    background: rgba(37, 99, 235, 0.06);
                 }
                 .test-section h4 {
                     margin-top: 0;

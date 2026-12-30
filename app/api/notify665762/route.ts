@@ -7,6 +7,7 @@ import { escapeHtml } from '../../../utils/escapeHtml';
 import { isValidIsoDate, todayInWarsaw } from '../../../utils/dates';
 import { isBearerAuthorized } from '../../lib/auth';
 import { cleanupExpiredSchedule, cleanupExpiredSchedules } from '../../lib/scheduleCleanup';
+import { sendPushNotification, type PushSubscriptionRecord } from '../../lib/push';
 
 export const runtime = 'nodejs';
 export const maxDuration = 60;
@@ -16,6 +17,23 @@ const unauthorized = () => NextResponse.json({ error: 'Brak autoryzacji' }, { st
 function unsubscribeFooter() {
   const base = process.env.NEXT_PUBLIC_BASE_URL || 'https://zbiorka.vercel.app';
   return `<p style="font-size:12px;color:#555;">Nie chcesz już otrzymywać powiadomień? <a href="${base}/unsubscribe">Wypisz się</a>.</p>`;
+}
+
+async function sendPushForLocation(location: string, postalCode: string, title: string, body: string) {
+  const key = `push-subscriptions:${location}:${postalCode}`;
+  const subscriptions = await redis.smembers(key);
+  await Promise.all(subscriptions.map(async (rawSubscription) => {
+    try {
+      const subscription = JSON.parse(rawSubscription) as PushSubscriptionRecord;
+      await sendPushNotification(subscription, { title, body, url: `/subscribe` });
+    } catch (error: unknown) {
+      const statusCode = typeof error === 'object' && error !== null && 'statusCode' in error
+        ? (error as { statusCode?: number }).statusCode
+        : undefined;
+      if (statusCode === 404 || statusCode === 410) await redis.srem(key, rawSubscription);
+      else console.error(`Błąd wysyłania push do ${location} (${postalCode}):`, error);
+    }
+  }));
 }
 
 export async function POST(request: Request) {
@@ -125,6 +143,12 @@ async function handleNotify(request: Request | null) {
           }
         })
       );
+      await sendPushForLocation(
+        normalizedLocation,
+        postalCode,
+        subject,
+        `Dzisiaj odbiór odpadów: ${categoryLabels[category]} w ${postalCode} ${normalizedLocation}.`
+      );
 
       return NextResponse.json({ message: 'Powiadomienia wysłane' });
     }
@@ -188,6 +212,12 @@ async function handleNotify(request: Request | null) {
               console.error(`Błąd wysyłania do ${email}:`, error);
             }
           })
+        );
+        await sendPushForLocation(
+          loc,
+          pCode,
+          subject,
+          `Dzisiaj odbiór odpadów w ${pCode} ${loc}: ${categoriesForToday.join(', ')}.`
         );
       }
     }
