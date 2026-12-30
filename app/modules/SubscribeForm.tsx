@@ -73,8 +73,8 @@ export default function SubscribeForm() {
     const disablePush = async () => {
         setPushBusy(true);
         try {
-            const registration = await navigator.serviceWorker.getRegistration('/');
-            const subscription = await registration?.pushManager.getSubscription();
+            const registration = await navigator.serviceWorker.ready;
+            const subscription = await registration.pushManager.getSubscription();
             if (subscription) {
                 const response = await fetch('/api/push-subscribe', {
                     method: 'DELETE',
@@ -306,8 +306,9 @@ export default function SubscribeForm() {
             }
 
             try {
-                const registration = await navigator.serviceWorker.getRegistration('/');
-                const subscription = await registration?.pushManager.getSubscription();
+                const registration = await navigator.serviceWorker.register('/sw.js');
+                const readyRegistration = await navigator.serviceWorker.ready;
+                const subscription = await (readyRegistration || registration).pushManager.getSubscription();
                 const query = new URLSearchParams({
                     location: pushLocation,
                     postalCode: pushPostalCode,
