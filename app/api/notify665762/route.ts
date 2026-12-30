@@ -8,6 +8,9 @@ import { isValidIsoDate, todayInWarsaw } from '../../../utils/dates';
 import { isBearerAuthorized } from '../../lib/auth';
 import { cleanupExpiredSchedule, cleanupExpiredSchedules } from '../../lib/scheduleCleanup';
 
+export const runtime = 'nodejs';
+export const maxDuration = 60;
+
 const unauthorized = () => NextResponse.json({ error: 'Brak autoryzacji' }, { status: 401 });
 
 function unsubscribeFooter() {
