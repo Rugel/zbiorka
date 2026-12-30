@@ -2,11 +2,21 @@ import { NextResponse } from 'next/server';
 import redis from '../../lib/redis';
 import { normalizeLocation } from '../../../utils/normalizeLocation';
 import { isPushConfigured, type PushSubscriptionRecord } from '../../lib/push';
+import crypto from 'crypto';
 
 export const runtime = 'nodejs';
 
 function subscriptionKey(location: string, postalCode: string) {
   return `push-subscriptions:${normalizeLocation(location)}:${postalCode}`;
+}
+
+function endpointIndexKey(endpoint: string) {
+  const hash = crypto.createHash('sha256').update(endpoint).digest('hex');
+  return `push-endpoint:${hash}`;
+}
+
+function locationValue(location: string, postalCode: string) {
+  return `${normalizeLocation(location)}:${postalCode}`;
 }
 
 function validSubscription(value: unknown): value is PushSubscriptionRecord {
@@ -36,14 +46,33 @@ export async function GET(request: Request) {
   let subscribed = false;
 
   if (location && postalCode && endpoint && validLocation(location, postalCode)) {
-    const subscriptions = await redis.smembers(subscriptionKey(location, postalCode));
-    subscribed = subscriptions.some((item) => {
-      try {
-        return (JSON.parse(item) as PushSubscriptionRecord).endpoint === endpoint;
-      } catch {
-        return false;
+    const expectedLocation = locationValue(location, postalCode);
+    const indexedLocations = await redis.smembers(endpointIndexKey(endpoint));
+    subscribed = indexedLocations.includes(expectedLocation);
+
+    // Fallback dla subskrypcji zapisanych przed dodaniem indeksu endpointów.
+    if (!subscribed) {
+      const keys = await redis.keys('push-subscriptions:*');
+      for (const key of keys) {
+        const keyParts = key.match(/^push-subscriptions:(.*):(\d{2}-\d{3})$/);
+        if (!keyParts) continue;
+
+        const storedLocation = `${keyParts[1]}:${keyParts[2]}`;
+        const subscriptions = await redis.smembers(key);
+        const endpointFound = subscriptions.some((item) => {
+          try {
+            return (JSON.parse(item) as PushSubscriptionRecord).endpoint === endpoint;
+          } catch {
+            return false;
+          }
+        });
+
+        if (endpointFound) {
+          await redis.sadd(endpointIndexKey(endpoint), storedLocation);
+          if (storedLocation === expectedLocation) subscribed = true;
+        }
       }
-    });
+    }
   }
 
   return NextResponse.json({
@@ -76,6 +105,7 @@ export async function POST(request: Request) {
       }
     }
     await redis.sadd(key, JSON.stringify(body.subscription));
+    await redis.sadd(endpointIndexKey(body.subscription.endpoint), locationValue(body.location, body.postalCode));
 
     return NextResponse.json({ message: 'Powiadomienia przeglądarkowe zostały włączone.' });
   } catch (error) {
@@ -102,6 +132,8 @@ export async function DELETE(request: Request) {
         await redis.srem(key, item);
       }
     }
+
+    await redis.srem(endpointIndexKey(body.endpoint), locationValue(body.location, body.postalCode));
 
     let remainingLocations = 0;
     const keys = await redis.keys('push-subscriptions:*');

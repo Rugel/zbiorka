@@ -37,8 +37,33 @@ export default function SubscribeForm() {
     };
 
     const enablePush = async () => {
-        if (!pushLocation || !pushPostalCode || !('serviceWorker' in navigator) || !('PushManager' in window)) {
-            Swal.fire({ icon: 'warning', title: 'Wybierz lokalizację', text: 'Najpierw wybierz kod pocztowy i miejscowość.' });
+        if (!pushPostalCode && !pushLocation) {
+            setPushStatus('⚠️ Wpisz kod pocztowy i wybierz miejscowość lub ulicę.');
+            Swal.fire({ icon: 'warning', title: 'Uzupełnij dane', text: 'Wpisz kod pocztowy i wybierz miejscowość lub ulicę.' });
+            return;
+        }
+
+        if (!pushPostalCode) {
+            setPushStatus('⚠️ Wpisz kod pocztowy.');
+            Swal.fire({ icon: 'warning', title: 'Brak kodu pocztowego', text: 'Wpisz kod pocztowy dla powiadomień przeglądarkowych.' });
+            return;
+        }
+
+        if (!validatePostalCode(pushPostalCode)) {
+            setPushStatus('⚠️ Kod pocztowy musi mieć format XX-XXX.');
+            Swal.fire({ icon: 'warning', title: 'Nieprawidłowy kod pocztowy', text: 'Kod pocztowy musi mieć format XX-XXX, np. 26-038.' });
+            return;
+        }
+
+        if (!pushLocation) {
+            setPushStatus('⚠️ Wybierz miejscowość lub ulicę.');
+            Swal.fire({ icon: 'warning', title: 'Brak lokalizacji', text: 'Wybierz miejscowość lub ulicę z listy.' });
+            return;
+        }
+
+        if (!('serviceWorker' in navigator) || !('PushManager' in window)) {
+            setPushStatus('⚠️ Ta przeglądarka nie obsługuje powiadomień przeglądarkowych.');
+            Swal.fire({ icon: 'warning', title: 'Brak obsługi', text: 'Ta przeglądarka nie obsługuje powiadomień przeglądarkowych.' });
             return;
         }
         setPushBusy(true);
@@ -292,16 +317,22 @@ export default function SubscribeForm() {
     }, [pushPostalCode, municipality]);
 
     useEffect(() => {
+        let cancelled = false;
+
         const checkPushStatus = async () => {
             if (!pushPostalCode || !pushLocation || !validatePostalCode(pushPostalCode)) {
-                setPushEnabled(false);
-                setPushStatus('Wybierz kod pocztowy i lokalizację.');
+                if (!cancelled) {
+                    setPushEnabled(false);
+                    setPushStatus('Wybierz kod pocztowy i lokalizację.');
+                }
                 return;
             }
 
             if (!('serviceWorker' in navigator) || !('PushManager' in window)) {
-                setPushEnabled(false);
-                setPushStatus('Ta przeglądarka nie obsługuje powiadomień przeglądarkowych.');
+                if (!cancelled) {
+                    setPushEnabled(false);
+                    setPushStatus('Ta przeglądarka nie obsługuje powiadomień przeglądarkowych.');
+                }
                 return;
             }
 
@@ -314,20 +345,27 @@ export default function SubscribeForm() {
                     postalCode: pushPostalCode,
                     ...(subscription ? { endpoint: subscription.endpoint } : {}),
                 });
-                const response = await fetch(`/api/push-subscribe?${query.toString()}`);
+                const response = await fetch(`/api/push-subscribe?${query.toString()}`, { cache: 'no-store' });
                 const data = await response.json();
                 const enabled = Boolean(data.enabled && data.subscribed);
-                setPushEnabled(enabled);
-                setPushStatus(enabled
-                    ? `✅ Powiadomienia są włączone dla: ${pushLocation}, ${pushPostalCode}.`
-                    : `⛔ Powiadomienia nie są włączone dla: ${pushLocation}, ${pushPostalCode}.`);
+                if (!cancelled) {
+                    setPushEnabled(enabled);
+                    setPushStatus(enabled
+                        ? `✅ Powiadomienia są włączone dla: ${pushLocation}, ${pushPostalCode}.`
+                        : `⛔ Powiadomienia nie są włączone dla: ${pushLocation}, ${pushPostalCode}.`);
+                }
             } catch {
-                setPushEnabled(false);
-                setPushStatus('Nie udało się sprawdzić statusu powiadomień.');
+                if (!cancelled) {
+                    setPushEnabled(false);
+                    setPushStatus('Nie udało się sprawdzić statusu powiadomień.');
+                }
             }
         };
 
         checkPushStatus();
+        return () => {
+            cancelled = true;
+        };
     }, [pushPostalCode, pushLocation]);
 
     return (
@@ -453,7 +491,7 @@ export default function SubscribeForm() {
                     <p className={`push-status ${pushEnabled ? 'is-enabled' : 'is-disabled'}`}>
                         {pushStatus}
                     </p>
-                    <button type="button" className="button" onClick={pushEnabled ? disablePush : enablePush} disabled={pushBusy || !pushLocation || !pushPostalCode}>
+                    <button type="button" className="button" onClick={pushEnabled ? disablePush : enablePush} disabled={pushBusy}>
                         {pushBusy ? 'Przetwarzanie…' : pushEnabled ? 'Wyłącz powiadomienia przeglądarkowe' : 'Włącz powiadomienia przeglądarkowe'}
                     </button>
                 </section>
