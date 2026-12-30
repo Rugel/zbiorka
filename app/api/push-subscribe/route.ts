@@ -28,10 +28,28 @@ function validLocation(location: unknown, postalCode: unknown) {
   );
 }
 
-export async function GET() {
+export async function GET(request: Request) {
+  const { searchParams } = new URL(request.url);
+  const location = searchParams.get('location');
+  const postalCode = searchParams.get('postalCode');
+  const endpoint = searchParams.get('endpoint');
+  let subscribed = false;
+
+  if (location && postalCode && endpoint && validLocation(location, postalCode)) {
+    const subscriptions = await redis.smembers(subscriptionKey(location, postalCode));
+    subscribed = subscriptions.some((item) => {
+      try {
+        return (JSON.parse(item) as PushSubscriptionRecord).endpoint === endpoint;
+      } catch {
+        return false;
+      }
+    });
+  }
+
   return NextResponse.json({
     enabled: isPushConfigured(),
     publicKey: process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY || null,
+    subscribed,
   });
 }
 
@@ -85,7 +103,25 @@ export async function DELETE(request: Request) {
       }
     }
 
-    return NextResponse.json({ message: 'Powiadomienia przeglądarkowe zostały wyłączone.' });
+    let remainingLocations = 0;
+    const keys = await redis.keys('push-subscriptions:*');
+    for (const pushKey of keys) {
+      const locationSubscriptions = await redis.smembers(pushKey);
+      if (locationSubscriptions.some((item) => {
+        try {
+          return (JSON.parse(item) as PushSubscriptionRecord).endpoint === body.endpoint;
+        } catch {
+          return false;
+        }
+      })) {
+        remainingLocations += 1;
+      }
+    }
+
+    return NextResponse.json({
+      message: 'Powiadomienia przeglądarkowe zostały wyłączone.',
+      remainingLocations,
+    });
   } catch (error) {
     console.error('Błąd w /api/push-subscribe DELETE:', error);
     return NextResponse.json({ error: 'Wystąpił błąd serwera.' }, { status: 500 });
