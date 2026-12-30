@@ -52,7 +52,7 @@ export const municipalities: Municipality[] = [
     county: 'powiat opatowski',
     description: 'Sprawdź harmonogram odbioru odpadów w gminie Iwaniska i włącz bezpłatne przypomnienia e-mail.',
     locationNames: [
-      'Iwaniska', 'Wojnowice', 'Zaldów', 'Podzałdów',
+      'Iwaniska', 'Wojnowice', 'Zaldów', 'Podzaldów',
       'Jastrzębska Wola', 'Skolankowska Wola', 'Łagowica Stara', 'Łagowica Nowa',
       'Dziewiątle', 'Łopatno', 'Marianów', 'Stobiec', 'Wzory', 'Zielonka',
       'Boduszów', 'Borków', 'Garbowice', 'Kamieniec', 'Krępa', 'Mydłów',
