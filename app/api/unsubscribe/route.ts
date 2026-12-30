@@ -5,6 +5,7 @@ import { normalizeLocation } from '../../../utils/normalizeLocation';
 import { escapeHtml } from '../../../utils/escapeHtml';
 import { getClientIp, rateLimit } from '../../lib/ratelimit';
 import crypto from 'crypto';
+import { toStoredLocation } from '../../../utils/locationAliases';
 
 export async function POST(request: Request) {
   try {
@@ -29,7 +30,7 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'Nieprawidłowe dane' }, { status: 400 });
     }
 
-    const normalizedLocation = normalizeLocation(location);
+    const normalizedLocation = normalizeLocation(toStoredLocation(location));
     const subscriptionKey = `subscriptions:${normalizedLocation}:${postalCode}`;
     const pendingKey = `pending-unsubscriptions:${normalizedLocation}:${postalCode}:${email}`;
 

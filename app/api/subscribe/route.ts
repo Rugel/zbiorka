@@ -6,6 +6,7 @@ import { wasteCategories } from '../../../utils/wasteCategories';
 import { escapeHtml } from '../../../utils/escapeHtml';
 import { getClientIp, rateLimit } from '../../lib/ratelimit';
 import crypto from 'crypto';
+import { toStoredLocation } from '../../../utils/locationAliases';
 
 export async function POST(request: Request) {
   try {
@@ -47,7 +48,7 @@ export async function POST(request: Request) {
       );
     }
 
-    const normalizedLocation = normalizeLocation(location);
+    const normalizedLocation = normalizeLocation(toStoredLocation(location));
     const subscriptionKey = `subscriptions:${normalizedLocation}:${postalCode}`;
     const pendingKey = `pending-subscriptions:${normalizedLocation}:${postalCode}:${email}`;
 

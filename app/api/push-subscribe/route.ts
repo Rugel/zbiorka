@@ -3,11 +3,12 @@ import redis from '../../lib/redis';
 import { normalizeLocation } from '../../../utils/normalizeLocation';
 import { isPushConfigured, type PushSubscriptionRecord } from '../../lib/push';
 import crypto from 'crypto';
+import { toStoredLocation } from '../../../utils/locationAliases';
 
 export const runtime = 'nodejs';
 
 function subscriptionKey(location: string, postalCode: string) {
-  return `push-subscriptions:${normalizeLocation(location)}:${postalCode}`;
+  return `push-subscriptions:${normalizeLocation(toStoredLocation(location))}:${postalCode}`;
 }
 
 function endpointIndexKey(endpoint: string) {
@@ -16,7 +17,7 @@ function endpointIndexKey(endpoint: string) {
 }
 
 function locationValue(location: string, postalCode: string) {
-  return `${normalizeLocation(location)}:${postalCode}`;
+  return `${normalizeLocation(toStoredLocation(location))}:${postalCode}`;
 }
 
 function validSubscription(value: unknown): value is PushSubscriptionRecord {

@@ -7,6 +7,7 @@ import { escapeHtml } from '../../../utils/escapeHtml';
 import { isValidIsoDate, todayInWarsaw } from '../../../utils/dates';
 import { isBearerAuthorized } from '../../lib/auth';
 import { cleanupExpiredSchedule, cleanupExpiredSchedules } from '../../lib/scheduleCleanup';
+import { toStoredLocation } from '../../../utils/locationAliases';
 import { sendPushNotification, type PushSubscriptionRecord } from '../../lib/push';
 
 export const runtime = 'nodejs';
@@ -90,7 +91,7 @@ async function handleNotify(request: Request | null) {
       }
 
       // Normalizacja miejscowości za pomocą normalizeLocation
-      const normalizedLocation = normalizeLocation(location);
+      const normalizedLocation = normalizeLocation(toStoredLocation(location));
 
       const scheduleKey = `schedule:${normalizedLocation}:${postalCode}:${category}`;
       const subscriptionKey = `subscriptions:${normalizedLocation}:${postalCode}`;

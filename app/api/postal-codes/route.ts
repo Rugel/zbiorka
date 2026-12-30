@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import redis from '../../lib/redis';
 import { getMunicipality, getMunicipalitySeedLocationNames, isMunicipalitySlug, locationMatchesSeed } from '../../lib/municipalities';
 import { getPrimaryPostalLocationFromSource } from '../../lib/postalLocations';
+import { toDisplayLocation } from '../../../utils/locationAliases';
 
 export async function GET(request: Request) {
   const municipality = new URL(request.url).searchParams.get('municipality');
@@ -35,7 +36,7 @@ export async function GET(request: Request) {
 
       if (belongsToMunicipality) {
         const locations = postalCodes.get(postalCode) || new Set<string>();
-        locations.add(location);
+          locations.add(toDisplayLocation(location));
         postalCodes.set(postalCode, locations);
       }
     });

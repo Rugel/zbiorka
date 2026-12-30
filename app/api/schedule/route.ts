@@ -7,6 +7,7 @@ import { isAdminAuthorized } from '../../lib/auth';
 import { getClientIp, rateLimit } from '../../lib/ratelimit';
 import { getMunicipality, municipalityIndexKey } from '../../lib/municipalities';
 import { cleanupExpiredSchedule } from '../../lib/scheduleCleanup';
+import { toStoredLocation } from '../../../utils/locationAliases';
 
 export async function POST(request: Request) {
   // Zapis harmonogramu tylko dla administratora (nagłówek x-admin-token == ADMIN_TOKEN)
@@ -85,7 +86,7 @@ export async function POST(request: Request) {
         return NextResponse.json({ error: 'Nieprawidłowa nazwa miejscowości' }, { status: 400 });
       }
       // Normalizacja miejscowości za pomocą normalizeLocation
-      const normalizedLocation = normalizeLocation(location);
+      const normalizedLocation = normalizeLocation(toStoredLocation(location));
 
       const scheduleKey = `schedule:${normalizedLocation}:${postalCode}:${category}`;
       const existingDates = await cleanupExpiredSchedule(scheduleKey, today);
@@ -134,7 +135,7 @@ export async function GET(request: Request) {
   }
 
   // Normalizacja miejscowości za pomocą normalizeLocation
-  const normalizedLocation = normalizeLocation(location);
+  const normalizedLocation = normalizeLocation(toStoredLocation(location));
 
   const scheduleKey = category
     ? `schedule:${normalizedLocation}:${postalCode}:${category}`

@@ -30,7 +30,7 @@ export const municipalities: Municipality[] = [
     description: 'Sprawdź harmonogram odbioru odpadów w gminie Górno, w tym dla miejscowości Cedzyna.',
     // Wszystkie lokalizacje z kodem 26-008 należą do obszaru obsługiwanego
     // przez pocztę Górno. Cedzyna jest wyjątkiem z kodem 25-351.
-    locationNames: ['Cedzyna'],
+    locationNames: ['Górno', 'Cedzyna'],
     seedLocationNames: ['Górno'],
     // 26-008 obejmuje lokalizacje obsługiwane przez pocztę Górno.
     // Cedzyna ma odrębny kod 25-351, dlatego jest dopuszczona osobnym prefiksem.
@@ -57,7 +57,7 @@ export const municipalities: Municipality[] = [
       'Dziewiątle', 'Łopatno', 'Marianów', 'Stobiec', 'Wzory', 'Zielonka',
       'Boduszów', 'Borków', 'Garbowice', 'Kamieniec', 'Krępa', 'Mydłów',
       'Mydłowiec', 'Planta', 'Przepiórów', 'Sobiekurów',
-      'Gryzikamień', 'Kaliszka', 'Kamienna Góra', 'Kopiec', 'Kujawy', 'Radwan',
+      'Gryzikamień', 'Haliszka', 'Kamienna Góra', 'Kopiec', 'Kujawy', 'Radwan',
       'Radwanówek', 'Tęcza', 'Toporów', 'Ujazd', 'Wygiełzów',
       'Trudne dojazdy - Gmina Iwaniska',
     ],

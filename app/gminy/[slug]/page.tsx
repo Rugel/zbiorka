@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import Breadcrumbs from '../../modules/Breadcrumbs';
 import { getMunicipality, municipalities, slugifyLocation } from '../../lib/municipalities';
+import { getMunicipalityLocations } from '../../lib/municipalityLocations';
 
 type PageProps = { params: Promise<{ slug: string }> };
 
@@ -31,6 +32,7 @@ export default async function MunicipalityPage({ params }: PageProps) {
   const { slug } = await params;
   const municipality = getMunicipality(slug);
   if (!municipality) notFound();
+  const locations = await getMunicipalityLocations(slug);
 
   const jsonLd = {
     '@context': 'https://schema.org',
@@ -50,7 +52,7 @@ export default async function MunicipalityPage({ params }: PageProps) {
         <p>{municipality.description} Obszar należy do {municipality.county}.</p>
         <h2>Obsługiwane miejscowości</h2>
         <ul>
-          {municipality.locationNames.map((location) => (
+          {locations.map((location) => (
             <li key={location}>
               <Link href={`/gminy/${municipality.slug}/${slugifyLocation(location)}`}>
                 Harmonogram odpadów — {location}

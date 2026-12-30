@@ -3,17 +3,24 @@ import { notFound } from 'next/navigation';
 import Link from 'next/link';
 import Breadcrumbs from '../../../modules/Breadcrumbs';
 import { getMunicipality, municipalities, slugifyLocation } from '../../../lib/municipalities';
+import { getMunicipalityLocations } from '../../../lib/municipalityLocations';
 
 type PageProps = { params: Promise<{ slug: string; location: string }> };
 
-export function generateStaticParams() {
-  return municipalities.flatMap((municipality) => municipality.locationNames.map((location) => ({ slug: municipality.slug, location: slugifyLocation(location) })));
+export async function generateStaticParams() {
+  const params = [];
+  for (const municipality of municipalities) {
+    const locations = await getMunicipalityLocations(municipality.slug);
+    params.push(...locations.map((location) => ({ slug: municipality.slug, location: slugifyLocation(location) })));
+  }
+  return params;
 }
 
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
   const { slug, location: locationSlug } = await params;
   const municipality = getMunicipality(slug);
-  const location = municipality?.locationNames.find((name) => slugifyLocation(name) === locationSlug);
+  const locations = municipality ? await getMunicipalityLocations(slug) : [];
+  const location = locations.find((name) => slugifyLocation(name) === locationSlug);
   if (!municipality || !location) return {};
   return {
     title: `Harmonogram wywozu śmieci ${location} 2026 | Gmina ${municipality.name}`,
@@ -25,7 +32,8 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 export default async function LocationPage({ params }: PageProps) {
   const { slug, location: locationSlug } = await params;
   const municipality = getMunicipality(slug);
-  const location = municipality?.locationNames.find((name) => slugifyLocation(name) === locationSlug);
+  const locations = municipality ? await getMunicipalityLocations(slug) : [];
+  const location = locations.find((name) => slugifyLocation(name) === locationSlug);
   if (!municipality || !location) notFound();
 
   return (
