@@ -20,7 +20,17 @@ function unsubscribeFooter() {
   return `<p style="font-size:12px;color:#555;">Nie chcesz już otrzymywać powiadomień? <a href="${base}/unsubscribe">Wypisz się</a>.</p>`;
 }
 
-async function sendPushForLocation(location: string, postalCode: string, title: string, body: string) {
+function notificationUrl(location: string, postalCode: string, date: string, categories: string[]) {
+  const params = new URLSearchParams({
+    location,
+    postalCode,
+    date,
+    categories: categories.join('|'),
+  });
+  return `/notification?${params.toString()}`;
+}
+
+async function sendPushForLocation(location: string, postalCode: string, title: string, body: string, url: string) {
   const key = pushSubscriptionKey(location, postalCode);
   const subscriptions = await redis.smembers(key);
   const result = { key, found: subscriptions.length, sent: 0, failed: 0, removed: 0 };
@@ -31,7 +41,7 @@ async function sendPushForLocation(location: string, postalCode: string, title: 
     try {
       const subscription = parsePushSubscription(rawSubscription);
       if (!subscription) throw new Error('Nieprawidłowy zapis subskrypcji push w Redis.');
-      await sendPushNotification(subscription, { title, body, url: `/subscribe` });
+      await sendPushNotification(subscription, { title, body, url });
       result.sent += 1;
     } catch (error: unknown) {
       result.failed += 1;
@@ -171,7 +181,8 @@ async function handleNotify(request: Request | null) {
         normalizedLocation,
         postalCode,
         subject,
-        `Dzisiaj odbiór odpadów: ${categoryLabels[category]} w ${postalCode} ${normalizedLocation}.`
+        `Dzisiaj odbiór odpadów: ${categoryLabels[category]} w ${postalCode} ${normalizedLocation}.`,
+        notificationUrl(normalizedLocation, postalCode, checkDate, [categoryLabels[category]])
       );
 
       return NextResponse.json({ message: 'Powiadomienia wysłane', push });
@@ -215,7 +226,8 @@ async function handleNotify(request: Request | null) {
           loc,
           pCode,
           subject,
-          `Dzisiaj odbiór odpadów w ${pCode} ${loc}: ${categoriesForToday.join(', ')}.`
+          `Dzisiaj odbiór odpadów w ${pCode} ${loc}: ${categoriesForToday.join(', ')}.`,
+          notificationUrl(loc, pCode, checkDate, categoriesForToday)
         );
 
         const html = `
