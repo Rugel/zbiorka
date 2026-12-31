@@ -1,4 +1,4 @@
-import { NextResponse } from 'next/server';
+import { after, NextResponse } from 'next/server';
 import redis from '../../lib/redis';
 import { sendEmail } from '../../lib/email';
 import { normalizeLocation } from '../../../utils/normalizeLocation';
@@ -58,9 +58,18 @@ export async function POST(request: Request) {
 export async function GET(request: Request) {
   if (!isBearerAuthorized(request, process.env.CRON_SECRET)) return unauthorized();
 
-  // Czekamy na zakończenie wysyłki e-maili i Web Push w ramach tego samego
-  // żądania. `after()` może zakończyć request zanim dostawca push odpowie.
-  return handleNotify(null);
+  // Cron musi otrzymać szybką odpowiedź, dlatego dłuższą wysyłkę wykonujemy
+  // po odpowiedzi. `after()` pozwala Vercelowi utrzymać funkcję przy życiu
+  // do zakończenia zadania bez przekraczania timeoutu schedulera.
+  after(async () => {
+    try {
+      await handleNotify(null);
+    } catch (error) {
+      console.error('Błąd zadania cron uruchomionego po odpowiedzi:', error);
+    }
+  });
+
+  return NextResponse.json({ message: 'Powiadomienia cron zostały uruchomione' }, { status: 202 });
 }
 
 async function handleNotify(request: Request | null) {
