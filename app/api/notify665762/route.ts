@@ -6,7 +6,7 @@ import { categoryLabels, wasteCategories } from '../../../utils/wasteCategories'
 import { escapeHtml } from '../../../utils/escapeHtml';
 import { isValidIsoDate, todayInWarsaw } from '../../../utils/dates';
 import { isBearerAuthorized } from '../../lib/auth';
-import { cleanupExpiredSchedule, cleanupExpiredSchedules } from '../../lib/scheduleCleanup';
+import { cleanupExpiredSchedule } from '../../lib/scheduleCleanup';
 import { toStoredLocation } from '../../../utils/locationAliases';
 import { parsePushSubscription, pushSubscriptionKey, sendPushNotification } from '../../lib/push';
 
@@ -178,10 +178,6 @@ async function handleNotify(request: Request | null) {
     }
 
     // Jeśli brak danych (GET od cron), obsłuż wszystkie subskrypcje
-    const removedDates = await cleanupExpiredSchedules(today);
-    if (removedDates > 0) {
-      console.log(`Usunięto ${removedDates} nieaktualnych terminów odbioru z Redis`);
-    }
     const subscriptionKeys = await redis.keys('subscriptions:*:*');
     if (subscriptionKeys.length === 0) {
       console.log('Brak subskrybentów w bazie');
