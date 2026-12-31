@@ -8,7 +8,7 @@ import { isValidIsoDate, todayInWarsaw } from '../../../utils/dates';
 import { isBearerAuthorized } from '../../lib/auth';
 import { cleanupExpiredSchedule, cleanupExpiredSchedules } from '../../lib/scheduleCleanup';
 import { toStoredLocation } from '../../../utils/locationAliases';
-import { sendPushNotification, type PushSubscriptionRecord } from '../../lib/push';
+import { parsePushSubscription, pushSubscriptionKey, sendPushNotification } from '../../lib/push';
 
 export const runtime = 'nodejs';
 export const maxDuration = 60;
@@ -21,20 +21,33 @@ function unsubscribeFooter() {
 }
 
 async function sendPushForLocation(location: string, postalCode: string, title: string, body: string) {
-  const key = `push-subscriptions:${location}:${postalCode}`;
+  const key = pushSubscriptionKey(location, postalCode);
   const subscriptions = await redis.smembers(key);
+  const result = { key, found: subscriptions.length, sent: 0, failed: 0, removed: 0 };
+
+  console.log(`[PUSH] Szukanie subskrypcji pod kluczem ${key}; znaleziono ${subscriptions.length}`);
+
   await Promise.all(subscriptions.map(async (rawSubscription) => {
     try {
-      const subscription = JSON.parse(rawSubscription) as PushSubscriptionRecord;
+      const subscription = parsePushSubscription(rawSubscription);
+      if (!subscription) throw new Error('Nieprawidłowy zapis subskrypcji push w Redis.');
       await sendPushNotification(subscription, { title, body, url: `/subscribe` });
+      result.sent += 1;
     } catch (error: unknown) {
+      result.failed += 1;
       const statusCode = typeof error === 'object' && error !== null && 'statusCode' in error
         ? (error as { statusCode?: number }).statusCode
         : undefined;
-      if (statusCode === 404 || statusCode === 410) await redis.srem(key, rawSubscription);
-      else console.error(`Błąd wysyłania push do ${location} (${postalCode}):`, error);
+      if (statusCode === 404 || statusCode === 410) {
+        await redis.srem(key, rawSubscription);
+        result.removed += 1;
+      }
+      console.error(`[PUSH] Błąd wysyłania do ${location} (${postalCode}), status=${statusCode ?? 'brak'}:`, error);
     }
   }));
+
+  console.log(`[PUSH] Wynik dla ${location} (${postalCode}):`, result);
+  return result;
 }
 
 export async function POST(request: Request) {
@@ -144,14 +157,14 @@ async function handleNotify(request: Request | null) {
           }
         })
       );
-      await sendPushForLocation(
+      const push = await sendPushForLocation(
         normalizedLocation,
         postalCode,
         subject,
         `Dzisiaj odbiór odpadów: ${categoryLabels[category]} w ${postalCode} ${normalizedLocation}.`
       );
 
-      return NextResponse.json({ message: 'Powiadomienia wysłane' });
+      return NextResponse.json({ message: 'Powiadomienia wysłane', push });
     }
 
     // Jeśli brak danych (GET od cron), obsłuż wszystkie subskrypcje

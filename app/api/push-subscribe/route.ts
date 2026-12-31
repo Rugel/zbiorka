@@ -1,15 +1,11 @@
 import { NextResponse } from 'next/server';
 import redis from '../../lib/redis';
 import { normalizeLocation } from '../../../utils/normalizeLocation';
-import { isPushConfigured, type PushSubscriptionRecord } from '../../lib/push';
+import { isPushConfigured, parsePushSubscription, pushSubscriptionKey, type PushSubscriptionRecord } from '../../lib/push';
 import crypto from 'crypto';
 import { toStoredLocation } from '../../../utils/locationAliases';
 
 export const runtime = 'nodejs';
-
-function subscriptionKey(location: string, postalCode: string) {
-  return `push-subscriptions:${normalizeLocation(toStoredLocation(location))}:${postalCode}`;
-}
 
 function endpointIndexKey(endpoint: string) {
   const hash = crypto.createHash('sha256').update(endpoint).digest('hex');
@@ -61,11 +57,7 @@ export async function GET(request: Request) {
         const storedLocation = `${keyParts[1]}:${keyParts[2]}`;
         const subscriptions = await redis.smembers(key);
         const endpointFound = subscriptions.some((item) => {
-          try {
-            return (JSON.parse(item) as PushSubscriptionRecord).endpoint === endpoint;
-          } catch {
-            return false;
-          }
+          return parsePushSubscription(item)?.endpoint === endpoint;
         });
 
         if (endpointFound) {
@@ -94,14 +86,11 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'Nieprawidłowe dane subskrypcji.' }, { status: 400 });
     }
 
-    const key = subscriptionKey(body.location, body.postalCode);
+    const key = pushSubscriptionKey(body.location, body.postalCode);
     const existing = await redis.smembers(key);
     for (const item of existing) {
-      try {
-        if ((JSON.parse(item) as PushSubscriptionRecord).endpoint === body.subscription.endpoint) {
-          await redis.srem(key, item);
-        }
-      } catch {
+      const existingSubscription = parsePushSubscription(item);
+      if (!existingSubscription || existingSubscription.endpoint === body.subscription.endpoint) {
         await redis.srem(key, item);
       }
     }
@@ -122,14 +111,11 @@ export async function DELETE(request: Request) {
       return NextResponse.json({ error: 'Nieprawidłowe dane subskrypcji.' }, { status: 400 });
     }
 
-    const key = subscriptionKey(body.location, body.postalCode);
+    const key = pushSubscriptionKey(body.location, body.postalCode);
     const subscriptions = await redis.smembers(key);
     for (const item of subscriptions) {
-      try {
-        if ((JSON.parse(item) as PushSubscriptionRecord).endpoint === body.endpoint) {
-          await redis.srem(key, item);
-        }
-      } catch {
+      const subscription = parsePushSubscription(item);
+      if (!subscription || subscription.endpoint === body.endpoint) {
         await redis.srem(key, item);
       }
     }
@@ -141,11 +127,7 @@ export async function DELETE(request: Request) {
     for (const pushKey of keys) {
       const locationSubscriptions = await redis.smembers(pushKey);
       if (locationSubscriptions.some((item) => {
-        try {
-          return (JSON.parse(item) as PushSubscriptionRecord).endpoint === body.endpoint;
-        } catch {
-          return false;
-        }
+        return parsePushSubscription(item)?.endpoint === body.endpoint;
       })) {
         remainingLocations += 1;
       }
