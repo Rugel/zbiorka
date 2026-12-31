@@ -62,8 +62,10 @@ export async function GET(request: Request) {
   // po odpowiedzi. `after()` pozwala Vercelowi utrzymać funkcję przy życiu
   // do zakończenia zadania bez przekraczania timeoutu schedulera.
   after(async () => {
+    console.log('[CRON] Zadanie uruchomione po odpowiedzi');
     try {
       await handleNotify(null);
+      console.log('[CRON] Zadanie zakończone');
     } catch (error) {
       console.error('Błąd zadania cron uruchomionego po odpowiedzi:', error);
     }
@@ -213,6 +215,13 @@ async function handleNotify(request: Request | null) {
       if (categoriesForToday.length > 0) {
         const subject = `Śmieci! Zbiórka w ${loc} (${checkDate})`;
         const text = ``;
+        const push = await sendPushForLocation(
+          loc,
+          pCode,
+          subject,
+          `Dzisiaj odbiór odpadów w ${pCode} ${loc}: ${categoriesForToday.join(', ')}.`
+        );
+
         const html = `
         <h4>Przypomnienie!</h4>
             <h3>Zbiórka śmieci w ${escapeHtml(pCode)} ${escapeHtml(loc)}</h3>
@@ -235,12 +244,7 @@ async function handleNotify(request: Request | null) {
             }
           })
         );
-        await sendPushForLocation(
-          loc,
-          pCode,
-          subject,
-          `Dzisiaj odbiór odpadów w ${pCode} ${loc}: ${categoriesForToday.join(', ')}.`
-        );
+        console.log(`[CRON] Push zakończony dla ${loc} (${pCode}):`, push);
       }
     }
 
