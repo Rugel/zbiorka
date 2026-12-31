@@ -1,4 +1,4 @@
-import { after, NextResponse } from 'next/server';
+import { NextResponse } from 'next/server';
 import redis from '../../lib/redis';
 import { sendEmail } from '../../lib/email';
 import { normalizeLocation } from '../../../utils/normalizeLocation';
@@ -58,10 +58,9 @@ export async function POST(request: Request) {
 export async function GET(request: Request) {
   if (!isBearerAuthorized(request, process.env.CRON_SECRET)) return unauthorized();
 
-  // Cron-job.org ma krótki limit oczekiwania na odpowiedź. Wysyłka e-maili
-  // może potrwać dłużej, dlatego potwierdzamy przyjęcie zadania od razu.
-  after(() => handleNotify(null));
-  return NextResponse.json({ message: 'Powiadomienia cron zostały uruchomione' }, { status: 202 });
+  // Czekamy na zakończenie wysyłki e-maili i Web Push w ramach tego samego
+  // żądania. `after()` może zakończyć request zanim dostawca push odpowie.
+  return handleNotify(null);
 }
 
 async function handleNotify(request: Request | null) {
