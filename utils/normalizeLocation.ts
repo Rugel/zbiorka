@@ -1,10 +1,16 @@
-// utils/normalizeLocation.js
+// Kanoniczna forma nazwy używana we wszystkich kluczach Redis.
 export function normalizeLocation(location: string) {
-    return location
-      .trim() // Usuwa białe znaki na początku i końcu
-      .replace(/\s+/g, ' ') // Zamienia wielokrotne spacje na pojedynczą
-      .split(' ') // Dzieli na słowa
-      .map(word => word.charAt(0).toUpperCase() + word.slice(1).toLowerCase()) // Każde słowo z wielkiej litery
-      .join(' '); // Łączy słowa z powrotem w ciąg
-  }
-  
+  return location
+    .trim()
+    .replace(/\s+/g, ' ')
+    .split(' ')
+    .map((word) => word
+      .split('-')
+      .map((part) => {
+        const lowerPart = part.toLocaleLowerCase('pl-PL');
+        if (/^[ivxlcdm]+$/.test(lowerPart)) return lowerPart.toLocaleUpperCase('pl-PL');
+        return lowerPart.charAt(0).toLocaleUpperCase('pl-PL') + lowerPart.slice(1);
+      })
+      .join('-'))
+    .join(' ');
+}

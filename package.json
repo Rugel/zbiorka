@@ -6,7 +6,11 @@
     "dev": "next dev --turbopack",
     "build": "next build",
     "start": "next start",
-    "lint": "next lint"
+    "lint": "next lint",
+    "schedule:validate": "node scripts/import-schedule.mjs --dry-run",
+    "schedule:import": "node scripts/import-schedule.mjs",
+    "schedule:migrate-locations": "node scripts/migrate-location-normalization.mjs",
+    "schedule:validate-locations": "node scripts/validate-location-names.mjs"
   },
   "dependencies": {
     "@types/web-push": "^3.6.4",

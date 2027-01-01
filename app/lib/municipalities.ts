@@ -64,6 +64,23 @@ export const municipalities: Municipality[] = [
     seedLocationNames: ['Iwaniska'],
     postalCodes: ['27-570'],
   },
+  {
+    slug: 'bodzentyn',
+    name: 'Bodzentyn',
+    county: 'powiat kielecki',
+    description: 'Sprawdź harmonogram odbioru odpadów w Mieście i Gminie Bodzentyn i włącz bezpłatne przypomnienia e-mail.',
+    locationNames: [
+      'Bodzentyn', 'Bodzentyn - zabudowa wielorodzinna', 'Celiny', 'Wola Szczygiełkowa', 'Dąbrowa Dolna', 'Dąbrowa Górna', 'Podgórze',
+      'Kamionka', 'Podkonarze', 'Podmielowiec', 'Leśna', 'Siekierno', 'Parcelanci', 'Kamienna Góra',
+      'Skorucin', 'Chrusty', 'Nowa Wieś', 'Orzechówka', 'Stara Wieś', 'Wiacka', 'Wzdół Rządowy',
+      'Wzdół Kolonia', 'Wzdół Parcele', 'Kapkazy', 'Ścignia', 'Kamieniec', 'Hucisko', 'Psary-Kąty',
+      'Psary-Podłazy', 'Psary-Stara Wieś', 'Podlesie', 'Cerle', 'Śniadka I', 'Śniadka II', 'Śniadka III',
+      'Trzcianka', 'Parcele', 'Sieradowice I', 'Sieradowice II', 'Sieradowice-Parcele',
+      'Święta Katarzyna', 'Wilków', 'Trudno dostępne - Gmina Bodzentyn',
+    ],
+    seedLocationNames: ['Bodzentyn'],
+    postalCodes: ['26-010'],
+  },
 ];
 
 export function slugifyLocation(value: string) {
