@@ -3,6 +3,7 @@ import {
   getMunicipality,
   getMunicipalitySeedLocationNames,
   isMunicipalitySlug,
+  locationBelongsToMunicipality,
   locationMatchesSeed,
 } from './municipalities';
 import { toDisplayLocation } from '../../utils/locationAliases';
@@ -37,7 +38,13 @@ export async function getMunicipalityLocations(slug: string) {
       || seedPostalCodes.has(postalCode)
       || configuredPostalCodes.has(postalCode);
 
-    if (belongsToMunicipality) locations.add(toDisplayLocation(location));
+    const displayLocation = toDisplayLocation(location);
+    if (belongsToMunicipality && (
+      municipality.postalCodes.length === 0
+      || locationBelongsToMunicipality(slug, displayLocation, postalCode)
+    )) {
+      locations.add(displayLocation);
+    }
   }
 
   return Array.from(locations)

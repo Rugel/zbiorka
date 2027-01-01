@@ -1,6 +1,12 @@
 import { NextResponse } from 'next/server';
 import redis from '../../lib/redis';
-import { getMunicipality, getMunicipalitySeedLocationNames, isMunicipalitySlug, locationMatchesSeed } from '../../lib/municipalities';
+import {
+  getMunicipality,
+  getMunicipalitySeedLocationNames,
+  isMunicipalitySlug,
+  locationBelongsToMunicipality,
+  locationMatchesSeed,
+} from '../../lib/municipalities';
 import { toDisplayLocation } from '../../../utils/locationAliases';
 
 export async function GET(request: Request) {
@@ -47,8 +53,14 @@ export async function GET(request: Request) {
     }
 
     const locations = Array.from(locationsSet)
-      .filter(() => !municipality || !isMunicipalitySlug(municipality) || allowedForMunicipality)
       .map(toDisplayLocation)
+      .filter((location) => {
+        if (!municipality || !isMunicipalitySlug(municipality)) return true;
+        if (!allowedForMunicipality) return false;
+        const configuredPostalCodes = getMunicipality(municipality)?.postalCodes ?? [];
+        return configuredPostalCodes.length === 0
+          || locationBelongsToMunicipality(municipality, location, postalCode);
+      })
       .filter((location, index, allLocations) => allLocations.indexOf(location) === index)
       .sort((a, b) => a.localeCompare(b, 'pl'));
 

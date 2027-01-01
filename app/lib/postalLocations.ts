@@ -11,6 +11,9 @@ type PostalLocationCandidate = {
 };
 
 export async function getPrimaryPostalLocationFromSource(postalCode: string, fallbackLocations: string[]) {
+  const configuredLocation = getPrimaryPostalLocation(postalCode, []);
+  if (configuredLocation) return configuredLocation;
+
   const cacheKey = `${CACHE_PREFIX}${postalCode}`;
 
   try {
