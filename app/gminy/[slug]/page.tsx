@@ -2,8 +2,9 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import Breadcrumbs from '../../modules/Breadcrumbs';
-import { getMunicipality, municipalities, slugifyLocation } from '../../lib/municipalities';
+import { getMunicipality, municipalities } from '../../lib/municipalities';
 import { getMunicipalityLocations } from '../../lib/municipalityLocations';
+import MunicipalityScheduleList from './MunicipalityScheduleList';
 
 type PageProps = { params: Promise<{ slug: string }> };
 
@@ -51,15 +52,7 @@ export default async function MunicipalityPage({ params }: PageProps) {
         <h1>Harmonogram wywozu śmieci w gminie {municipality.name}</h1>
         <p>{municipality.description} Obszar należy do {municipality.county}.</p>
         <h2>Obsługiwane miejscowości</h2>
-        <ul>
-          {locations.map((location) => (
-            <li key={location}>
-              <Link href={`/gminy/${municipality.slug}/${slugifyLocation(location)}`}>
-                Harmonogram odpadów — {location}
-              </Link>
-            </li>
-          ))}
-        </ul>
+        <MunicipalityScheduleList municipalitySlug={municipality.slug} locations={locations} />
         <h2>Jak sprawdzić termin odbioru odpadów?</h2>
         <p>Wybierz swoją miejscowość lub ulicę oraz kod pocztowy. Kod pocztowy służy do znalezienia właściwego harmonogramu i nie określa gminy.</p>
         <div style={{ display: 'flex', gap: '1rem', flexWrap: 'wrap' }}>
