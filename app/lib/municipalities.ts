@@ -42,9 +42,13 @@ export const municipalities: Municipality[] = [
     name: 'Bieliny',
     county: 'powiat kielecki',
     description: 'Sprawdź harmonogram odbioru odpadów w gminie Bieliny i włącz bezpłatne przypomnienia e-mail.',
-    locationNames: ['Bieliny'],
+    locationNames: [
+      'Bieliny', 'Górki Napękowskie', 'Napęków', 'Belno', 'Makoszyn', 'Lechów', 'Bieliny ul. Wspólna',
+      'Bieliny Kapitulne', 'Bieliny Poduchowne', 'Czaplów', 'Zofiówka', 'Porąbki', 'Kakonin',
+      'Huta Podłysica', 'Huta Szklana', 'Huta Stara', 'Huta Nowa', 'Huta Koszary',
+    ],
     seedLocationNames: ['Bieliny'],
-    postalCodes: [],
+    postalCodes: ['26-004'],
   },
   {
     slug: 'iwaniska',
@@ -80,6 +84,35 @@ export const municipalities: Municipality[] = [
     ],
     seedLocationNames: ['Bodzentyn'],
     postalCodes: ['26-010'],
+  },
+  {
+    slug: 'mniow',
+    name: 'Mniów',
+    county: 'powiat kielecki',
+    description: 'Sprawdź częściowy harmonogram odbioru odpadów w gminie Mniów na 2027 rok.',
+    locationNames: [
+      'Mniów', 'Pępice', 'Mokry Bór', 'Piaski', 'Stachura', 'Malmurzyn', 'Cierchy', 'Straszów', 'Pieradła',
+      'Pielaki', 'Serbinów', 'Rogowice', 'Podchyby', 'Baran', 'Chyby', 'Kontrewers', 'Sosnina', 'Węgrzynów',
+      'Borki', 'Grzymałków', 'Wólka Kłucka', 'Skoki', 'Pałęgi', 'Zaborowice', 'Gliniany Las', 'Lisie Jamy',
+      'Przełom', 'Olszyna', 'Zachybie', 'Trudny dojazd',
+    ],
+    seedLocationNames: ['Mniów'],
+    postalCodes: ['26-080'],
+  },
+  {
+    slug: 'rakow',
+    name: 'Raków',
+    county: 'powiat kielecki',
+    description: 'Sprawdź częściowy harmonogram odbioru odpadów w gminie Raków na 2027 rok.',
+    locationNames: [
+      'Raków', 'Pągowiec', 'Dębno', 'Drogowle', 'Mędrów', 'Korzenno', 'Celiny', 'Smyków', 'Papiernia',
+      'Głuchów', 'Głuchów Lasy', 'Koziel', 'Ociesęki', 'Nowa Huta', 'Wola Wąkopna', 'Wólka Pokłonna',
+      'Bardo', 'Rembów', 'Lipiny', 'Szumsko', 'Szumsko Kol.', 'Radostów', 'Pułaczów', 'Zalesie',
+      'Rakówka', 'Jamno', 'Chańcza', 'Życiny', 'Chańcza - domki letniskowe', 'Życiny - domki letniskowe',
+      'punkty gastronomiczne przy Zalewie Chańcza',
+    ],
+    seedLocationNames: ['Raków'],
+    postalCodes: ['26-035'],
   },
 ];
 

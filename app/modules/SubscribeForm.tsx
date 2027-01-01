@@ -21,6 +21,7 @@ export default function SubscribeForm() {
     const [pushAvailable, setPushAvailable] = useState(false);
     const [pushEnabled, setPushEnabled] = useState(false);
     const [pushBusy, setPushBusy] = useState(false);
+    const [testPushBusy, setTestPushBusy] = useState(false);
     const [pushPostalCode, setPushPostalCode] = useState<string>('');
     const [pushLocation, setPushLocation] = useState<string>('');
     const [pushPostalCodes, setPushPostalCodes] = useState<PostalCodeOption[]>([]);
@@ -115,6 +116,42 @@ export default function SubscribeForm() {
             setPushStatus(`⛔ Powiadomienia są wyłączone dla: ${pushLocation}, ${pushPostalCode}.`);
         } finally {
             setPushBusy(false);
+        }
+    };
+
+    const testPushNotification = async () => {
+        if (!('serviceWorker' in navigator) || !('Notification' in window)) {
+            Swal.fire({ icon: 'warning', title: 'Brak obsługi', text: 'Ta przeglądarka nie obsługuje powiadomień przeglądarkowych.' });
+            return;
+        }
+
+        setTestPushBusy(true);
+        try {
+            let permission = Notification.permission;
+            if (permission === 'default') {
+                permission = await Notification.requestPermission();
+            }
+            if (permission !== 'granted') {
+                throw new Error(permission === 'denied'
+                    ? 'Zgoda na powiadomienia jest zablokowana w ustawieniach przeglądarki.'
+                    : 'Zgoda na powiadomienia nie została udzielona.');
+            }
+
+            await navigator.serviceWorker.register('/sw.js');
+            const registration = await navigator.serviceWorker.ready;
+            await registration.showNotification('Powiadomienie testowe', {
+                body: 'Powiadomienia przeglądarkowe działają poprawnie.',
+                icon: '/web-app-manifest-192x192.png',
+                badge: '/web-app-manifest-192x192.png',
+            });
+        } catch (error) {
+            Swal.fire({
+                icon: 'error',
+                title: 'Nie udało się wysłać powiadomienia testowego',
+                text: error instanceof Error ? error.message : 'Spróbuj ponownie.',
+            });
+        } finally {
+            setTestPushBusy(false);
         }
     };
 
@@ -491,9 +528,14 @@ export default function SubscribeForm() {
                     <p className={`push-status ${pushEnabled ? 'is-enabled' : 'is-disabled'}`}>
                         {pushStatus}
                     </p>
-                    <button type="button" className="button" onClick={pushEnabled ? disablePush : enablePush} disabled={pushBusy}>
-                        {pushBusy ? 'Przetwarzanie…' : pushEnabled ? 'Wyłącz powiadomienia przeglądarkowe' : 'Włącz powiadomienia przeglądarkowe'}
-                    </button>
+                    <div className="push-actions">
+                        <button type="button" className="button" onClick={pushEnabled ? disablePush : enablePush} disabled={pushBusy}>
+                            {pushBusy ? 'Przetwarzanie…' : pushEnabled ? 'Wyłącz powiadomienia przeglądarkowe' : 'Włącz powiadomienia przeglądarkowe'}
+                        </button>
+                        <button type="button" className="button secondary" onClick={testPushNotification} disabled={testPushBusy}>
+                            {testPushBusy ? 'Wysyłanie…' : 'Wyślij powiadomienie testowe'}
+                        </button>
+                    </div>
                 </section>
             )}
 
@@ -540,6 +582,11 @@ export default function SubscribeForm() {
                     border-radius: 8px;
                     border: 1px solid var(--border);
                     background: rgba(37, 99, 235, 0.06);
+                }
+                .push-actions {
+                    display: flex;
+                    flex-wrap: wrap;
+                    gap: 0.75rem;
                 }
                 .push-status {
                     padding: 0.75rem 1rem;
@@ -599,6 +646,12 @@ export default function SubscribeForm() {
                     }
                     .form-test {
                         flex-direction: column;
+                    }
+                    .push-actions {
+                        flex-direction: column;
+                    }
+                    .push-actions .button {
+                        width: 100%;
                     }
                     .button.secondary {
                         width: 100%;

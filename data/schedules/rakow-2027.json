@@ -1,0 +1,100 @@
+{
+  "municipality": "rakow",
+  "year": 2027,
+  "postalCode": "26-035",
+  "partial": true,
+  "publishedThrough": "2027-03",
+  "groups": [
+    {
+      "locations": ["Korzenno", "Celiny", "Smyków", "Papiernia", "Głuchów", "Głuchów Lasy", "Koziel", "Ociesęki", "Nowa Huta", "Wola Wąkopna", "Wólka Pokłonna", "Bardo", "Rembów"],
+      "schedule": {
+        "mixed": {"1":[18],"2":[15],"3":[22]},
+        "plastics": {"1":[4],"2":[1],"3":[1]},
+        "glass": {"1":[4],"2":[1],"3":[1]},
+        "paper": {"1":[4],"2":[1],"3":[1]},
+        "bio": {"1":[4,18],"2":[1,15],"3":[1,15]},
+        "ash": {"1":[4],"2":[1],"3":[1]},
+        "bulky": {"1":[25]},
+        "electronics": {"1":[25]}
+      }
+    },
+    {
+      "locations": ["Raków", "Pągowiec", "Dębno", "Drogowle", "Mędrów"],
+      "schedule": {
+        "mixed": {"1":[4],"2":[1],"3":[1]},
+        "plastics": {"1":[11],"2":[8],"3":[8]},
+        "glass": {"1":[11],"2":[8],"3":[8]},
+        "paper": {"1":[11],"2":[8],"3":[8]},
+        "bio": {"1":[11,25],"2":[8,22],"3":[8,22]},
+        "ash": {"1":[11],"2":[8],"3":[8]},
+        "bulky": {"1":[26]},
+        "electronics": {"1":[26]}
+      }
+    },
+    {
+      "locations": ["Lipiny", "Szumsko", "Szumsko Kol.", "Radostów", "Pułaczów", "Zalesie", "Rakówka", "Jamno", "Chańcza", "Życiny"],
+      "schedule": {
+        "mixed": {"1":[11],"2":[8],"3":[8]},
+        "plastics": {"1":[18],"2":[15],"3":[15]},
+        "glass": {"1":[18],"2":[15],"3":[15]},
+        "paper": {"1":[18],"2":[15],"3":[15]},
+        "bio": {"1":[4,18],"2":[1,15],"3":[1,15]},
+        "ash": {"1":[4],"2":[1],"3":[1]},
+        "bulky": {"1":[18]},
+        "electronics": {"1":[18]}
+      }
+    },
+    {
+      "locations": ["Chańcza - domki letniskowe", "Życiny - domki letniskowe", "punkty gastronomiczne przy Zalewie Chańcza"],
+      "schedule": {
+        "mixed": {"1":[11],"2":[8],"3":[8]},
+        "plastics": {"1":[11],"2":[8],"3":[8]},
+        "glass": {"1":[11],"2":[8],"3":[8]},
+        "paper": {"1":[11],"2":[8],"3":[8]},
+        "bio": {"1":[11,25],"2":[8,22],"3":[8,22]},
+        "ash": {"1":[11],"2":[8],"3":[8]},
+        "bulky": {"1":[25]},
+        "electronics": {"1":[25]}
+      }
+    },
+    {
+      "locations": ["Trudny dojazd - Korzenno", "Trudny dojazd - Głuchów", "Trudny dojazd - Głuchów Lasy", "Trudny dojazd - Drogowle", "Trudny dojazd - Papiernia", "Trudny dojazd - Mędrów", "Trudny dojazd - Smyków", "Trudny dojazd - Nowa Huta", "Trudny dojazd - Ociesęki"],
+      "schedule": {
+        "mixed": {"1":[4],"2":[1],"3":[1]},
+        "plastics": {"1":[4],"2":[1],"3":[1]},
+        "glass": {"1":[4],"2":[1],"3":[1]},
+        "paper": {"1":[4],"2":[1],"3":[1]},
+        "bio": {"1":[4,18],"2":[1,15],"3":[1,15]},
+        "ash": {"1":[4],"2":[1],"3":[1]},
+        "bulky": {"1":[18]},
+        "electronics": {"1":[18]}
+      }
+    },
+    {
+      "locations": ["Trudny dojazd - Lipiny", "Trudny dojazd - Szumsko", "Trudny dojazd - Szumsko Kol.", "Trudny dojazd - Radostów", "Trudny dojazd - Pułaczów", "Trudny dojazd - Zalesie", "Trudny dojazd - Rakówka", "Trudny dojazd - Jamno", "Trudny dojazd - Chańcza", "Trudny dojazd - Życiny", "Trudny dojazd - Rembów", "Trudny dojazd - Raków ul. Sosnowa", "Trudny dojazd - Raków ul. Brzozowa", "Trudny dojazd - Raków ul. Wierzbowa"],
+      "schedule": {
+        "mixed": {"1":[4],"2":[1],"3":[1]},
+        "plastics": {"1":[4],"2":[1],"3":[1]},
+        "glass": {"1":[4],"2":[1],"3":[1]},
+        "paper": {"1":[4],"2":[1],"3":[1]},
+        "bio": {"1":[4,18],"2":[1,15],"3":[1,15]},
+        "ash": {"1":[4],"2":[1],"3":[1]},
+        "bulky": {"1":[18]},
+        "electronics": {"1":[18]}
+      }
+    },
+    {
+      "locations": ["Trudny dojazd - Wólka Pokłonna", "Trudny dojazd - Wola Wąkopna", "Trudny dojazd - Bardo", "Trudny dojazd - Koziel"],
+      "schedule": {
+        "mixed": {"1":[11],"2":[8],"3":[8]},
+        "plastics": {"1":[11],"2":[8],"3":[8]},
+        "glass": {"1":[11],"2":[8],"3":[8]},
+        "paper": {"1":[11],"2":[8],"3":[8]},
+        "bio": {"1":[11,25],"2":[8,22],"3":[8,22]},
+        "ash": {"1":[11],"2":[8],"3":[8]},
+        "bulky": {"1":[25]},
+        "electronics": {"1":[25]}
+      }
+    }
+  ]
+}
