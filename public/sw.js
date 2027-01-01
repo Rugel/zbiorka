@@ -10,6 +10,8 @@ self.addEventListener('push', (event) => {
     body: data.body || 'Nowe powiadomienie o odbiorze odpadów.',
     icon: data.icon || '/web-app-manifest-192x192.png',
     badge: data.badge || '/web-app-manifest-192x192.png',
+    lang: 'pl-PL',
+    dir: 'auto',
     data: { url: data.url || '/' },
   }));
 });

@@ -139,10 +139,12 @@ export default function SubscribeForm() {
 
             await navigator.serviceWorker.register('/sw.js');
             const registration = await navigator.serviceWorker.ready;
-            await registration.showNotification('Powiadomienie testowe', {
-                body: 'Powiadomienia przeglądarkowe działają poprawnie.',
+            await registration.showNotification('TrashAlert — test powiadomień', {
+                body: 'Powiadomienia przeglądarkowe działają poprawnie na tym urządzeniu.',
                 icon: '/web-app-manifest-192x192.png',
                 badge: '/web-app-manifest-192x192.png',
+                lang: 'pl-PL',
+                dir: 'auto',
             });
         } catch (error) {
             Swal.fire({

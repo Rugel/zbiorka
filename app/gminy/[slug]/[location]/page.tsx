@@ -53,7 +53,7 @@ export default async function LocationPage({ params }: PageProps) {
           <p className={styles.eyebrow}>Harmonogram odbioru odpadów</p>
           <h1>{location}</h1>
           <p className={styles.intro}>
-            {location} znajduje się w gminie {municipality.name} ({municipality.county}). Kod pocztowy może być inny niż w pozostałej części gminy — wybierz właściwy kod, aby otrzymać odpowiedni harmonogram.
+            {location} znajduje się w gminie {municipality.name} ({municipality.county}).
           </p>
         </header>
         {schedules.length > 0 ? (

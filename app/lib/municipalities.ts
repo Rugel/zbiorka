@@ -86,6 +86,20 @@ export const municipalities: Municipality[] = [
     postalCodes: ['26-010'],
   },
   {
+    slug: 'maslow',
+    name: 'Masłów',
+    county: 'powiat kielecki',
+    description: 'Sprawdź harmonogram odbioru odpadów w gminie Masłów na 2027 rok i włącz bezpłatne przypomnienia e-mail.',
+    locationNames: [
+      'Barcza', 'Dolina Marczakowa', 'Masłów Drugi', 'Masłów Pierwszy - ul. Krajobrazowa',
+      'Ciekoty', 'Mąchocice-Scholasteria', 'Brzezinki', 'Dąbrowa', 'Wiśniówka',
+      'Trudno dostępne - Gmina Masłów', 'Wola Kopcowa', 'Zabudowa wielorodzinna - Gmina Masłów',
+      'Domaszowice', 'Masłów Pierwszy', 'Mąchocice Kapitulne', 'Masłów Pierwszy - ul. Podklonówka',
+    ],
+    seedLocationNames: ['Masłów Pierwszy'],
+    postalCodes: ['26-001', '25-351'],
+  },
+  {
     slug: 'mniow',
     name: 'Mniów',
     county: 'powiat kielecki',
