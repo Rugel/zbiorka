@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { LocationSchedule } from '../../lib/locationSchedule';
 import styles from './schedule.module.css';
 
@@ -14,11 +14,49 @@ type ScheduleResult = {
   schedules: LocationSchedule[];
 };
 
+function scrollElementToCenter(element: HTMLElement, animationFrameRef: { current: number | null }) {
+  if (animationFrameRef.current !== null) cancelAnimationFrame(animationFrameRef.current);
+
+  const startY = window.scrollY;
+  const elementTop = startY + element.getBoundingClientRect().top;
+  const targetY = Math.min(
+    document.documentElement.scrollHeight - window.innerHeight,
+    Math.max(0, elementTop - (window.innerHeight - element.offsetHeight) / 2),
+  );
+
+  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    window.scrollTo(0, targetY);
+    animationFrameRef.current = null;
+    return;
+  }
+
+  const distance = targetY - startY;
+  const startTime = performance.now();
+  const duration = 800;
+
+  const animate = (currentTime: number) => {
+    const progress = Math.min((currentTime - startTime) / duration, 1);
+    const easedProgress = 1 - (1 - progress) ** 3;
+    window.scrollTo(0, startY + distance * easedProgress);
+
+    if (progress < 1) {
+      animationFrameRef.current = requestAnimationFrame(animate);
+    } else {
+      animationFrameRef.current = null;
+    }
+  };
+
+  animationFrameRef.current = requestAnimationFrame(animate);
+}
+
 export default function MunicipalityScheduleList({ municipalitySlug, locations }: Props) {
   const [selectedLocation, setSelectedLocation] = useState<string | null>(null);
   const [scheduleResult, setScheduleResult] = useState<ScheduleResult | null>(null);
   const [loadingLocation, setLoadingLocation] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const selectedButtonRef = useRef<HTMLButtonElement | null>(null);
+  const scheduleSectionRef = useRef<HTMLElement | null>(null);
+  const scrollAnimationRef = useRef<number | null>(null);
 
   useEffect(() => {
     if (!selectedLocation) return;
@@ -48,6 +86,30 @@ export default function MunicipalityScheduleList({ municipalitySlug, locations }
     return () => controller.abort();
   }, [municipalitySlug, selectedLocation]);
 
+  useEffect(() => {
+    if (!selectedLocation) return;
+
+    const selectedButton = selectedButtonRef.current;
+    if (!selectedButton) return;
+
+    selectedButton.focus({ preventScroll: true });
+    scrollElementToCenter(selectedButton, scrollAnimationRef);
+  }, [selectedLocation]);
+
+  useEffect(() => () => {
+    if (scrollAnimationRef.current !== null) cancelAnimationFrame(scrollAnimationRef.current);
+  }, []);
+
+  useEffect(() => {
+    if (!scheduleResult || scheduleResult.location !== selectedLocation) return;
+
+    const scheduleSection = scheduleSectionRef.current;
+    if (!scheduleSection) return;
+
+    scheduleSection.focus({ preventScroll: true });
+    scrollElementToCenter(scheduleSection, scrollAnimationRef);
+  }, [scheduleResult, selectedLocation]);
+
   return (
     <ul className={styles.locationList}>
       {locations.map((location) => {
@@ -62,14 +124,33 @@ export default function MunicipalityScheduleList({ municipalitySlug, locations }
               className={styles.locationButton}
               aria-expanded={isSelected}
               aria-controls={`schedule-${municipalitySlug}`}
-              onClick={() => setSelectedLocation(isSelected ? null : location)}
+              onClick={(event) => {
+                selectedButtonRef.current = event.currentTarget;
+                event.currentTarget.focus();
+                setScheduleResult(null);
+                setError(null);
+                setSelectedLocation(isSelected ? null : location);
+              }}
             >
               {location}
             </button>
             {isSelected && (
-              <section id={`schedule-${municipalitySlug}`} className={styles.locationSchedule} aria-live="polite">
-                <h3>{location}</h3>
-                {isLoading && <p>Ładowanie harmonogramu…</p>}
+              <section
+                ref={scheduleSectionRef}
+                id={`schedule-${municipalitySlug}`}
+                className={styles.locationSchedule}
+                aria-live="polite"
+                aria-labelledby={`schedule-heading-${municipalitySlug}`}
+                aria-busy={isLoading}
+                tabIndex={-1}
+              >
+                <h3 id={`schedule-heading-${municipalitySlug}`}>{location}</h3>
+                {isLoading && (
+                  <div className={styles.loadingState} role="status">
+                    <span className={styles.spinner} aria-hidden="true" />
+                    <span>Ładowanie harmonogramu…</span>
+                  </div>
+                )}
                 {error && <p role="alert">{error}</p>}
                 {!isLoading && !error && result && (
                   <>

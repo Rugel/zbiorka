@@ -1,8 +1,31 @@
 "use client";
 import Link from 'next/link';
+import { useState } from 'react';
 import { municipalities } from '../lib/municipalities';
+import styles from './Main.module.css';
 
-const Main = () =>
+const Main = () => {
+    const [loadingMunicipality, setLoadingMunicipality] = useState(null);
+    const [municipalityListExpanded, setMunicipalityListExpanded] = useState(false);
+    const renderMunicipality = (municipality) => (
+        <li key={municipality.slug}>
+            <Link
+                href={`/gminy/${municipality.slug}`}
+                aria-busy={loadingMunicipality === municipality.slug}
+                onClick={() => setLoadingMunicipality(municipality.slug)}
+            >
+                Harmonogram śmieci w gminie {municipality.name}
+            </Link>
+            {loadingMunicipality === municipality.slug && (
+                <span className={styles.municipalityLoading} role="status">
+                    <span className={styles.municipalitySpinner} aria-hidden="true" />
+                    Otwieranie gminy…
+                </span>
+            )}
+        </li>
+    );
+
+    return (
     <main>
         <h3 className="title">O aplikacji</h3>
         <p>Czy zdarza Ci się zapomnieć o dniu odbioru śmieci? A może zastanawiasz się, kiedy wystawić żółty worek na plastiki, a kiedy zielony na szkło? Prawidłowa <strong>ekologiczna gospodarka odpadami</strong> zaczyna się od organizacji zadań.</p>
@@ -10,19 +33,20 @@ const Main = () =>
 
         <h4>📍 Obsługiwane gminy i miejscowości</h4>
         <p>Obecnie wspieramy <strong>harmonogramy odbioru odpadów</strong> dla {municipalities.length} gmin. Rozwiń listę, aby przejść do harmonogramu wybranej gminy.</p>
-        <details className="municipalities-list">
-            <summary>Wyświetl wszystkie obsługiwane gminy ({municipalities.length})</summary>
-            <ul className="locations-list">
-                {municipalities.map((municipality) => (
-                    <li key={municipality.slug}>
-                        <Link href={`/gminy/${municipality.slug}`}>
-                            Harmonogram śmieci w gminie {municipality.name}
-                        </Link>
-                        {' '}– {municipality.description}
-                    </li>
-                ))}
-            </ul>
-        </details>
+        <ul id="municipality-locations" className="locations-list">
+            {municipalities.slice(0, municipalityListExpanded ? municipalities.length : 3).map(renderMunicipality)}
+        </ul>
+        {municipalities.length > 3 && (
+            <button
+                type="button"
+                className="municipality-toggle"
+                aria-expanded={municipalityListExpanded}
+                aria-controls="municipality-locations"
+                onClick={() => setMunicipalityListExpanded(!municipalityListExpanded)}
+            >
+                {municipalityListExpanded ? 'Zwiń listę' : 'Rozwiń listę'}
+            </button>
+        )}
 
         <h4>🚀 Dlaczego warto korzystać z TrashAlert?</h4>
         <p>Segregacja odpadów to nasz wspólny obowiązek, ale pamiętanie o różnych terminach dla plastiku, szkła czy bio bywa kłopotliwe. W TrashAlert możesz wybrać najwygodniejszy sposób otrzymywania przypomnień:</p>
@@ -80,27 +104,16 @@ const Main = () =>
         </a>
 
         <style jsx>{`
-            .locations-list, .benefits-list, .steps-list {
+            .benefits-list, .steps-list {
                 margin: 1.5rem 0;
             }
-            .municipalities-list {
-                margin: 1.5rem 0 2rem;
-                padding: 1rem 1.25rem;
-                border: 1px solid var(--border);
-                border-radius: 10px;
-                background: rgba(255, 255, 255, 0.55);
+            .municipality-toggle {
+                margin: 0 0 2rem;
+                padding: 0.55rem 0.9rem;
+                font-size: 0.9rem;
             }
-            .municipalities-list summary {
-                color: var(--primary-dark);
-                font-weight: 700;
-                cursor: pointer;
-                list-style-position: inside;
-            }
-            .municipalities-list summary::marker {
-                color: var(--primary);
-            }
-            .municipalities-list[open] summary {
-                margin-bottom: 0.75rem;
+            .locations-list {
+                margin: 0.5rem 0 0.75rem;
             }
             li {
                 margin-bottom: 0.75rem;
@@ -150,6 +163,8 @@ const Main = () =>
                 }
             }
         `}</style>
-    </main>;
+    </main>
+    );
+};
 
 export default Main;
